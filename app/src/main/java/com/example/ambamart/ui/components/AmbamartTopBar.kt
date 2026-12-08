@@ -13,13 +13,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ambamart.data.model.Store
-import com.example.ambamart.data.model.User
-import com.example.ambamart.data.model.UserRole
 import com.example.ambamart.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -37,6 +36,7 @@ fun AmbamartTopBar(
         modifier = modifier
             .fillMaxWidth()
             .background(AlfaRed)
+            .statusBarsPadding() // Mencegah tertutup status bar HP
     ) {
         // Top row: Store selector
         Row(
@@ -52,7 +52,7 @@ fun AmbamartTopBar(
                     .clip(RoundedCornerShape(16.dp))
                     .background(AlfaRedDark)
                     .clickable { onStoreClick() }
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
@@ -106,8 +106,8 @@ fun AmbamartTopBar(
 
             Spacer(modifier = Modifier.width(10.dp))
 
-            // Search Bar
-            TextField(
+            // Search Bar (Menggunakan OutlinedTextField agar kerangka & tulisan terlihat jelas)
+            OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchChange,
                 placeholder = {
@@ -141,16 +141,18 @@ fun AmbamartTopBar(
                     }
                 },
                 singleLine = true,
+                textStyle = TextStyle(fontSize = 12.sp, color = TextPrimary, fontWeight = FontWeight.Medium),
                 shape = RoundedCornerShape(20.dp),
-                colors = TextFieldDefaults.colors(
+                colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = CleanWhite,
                     unfocusedContainerColor = CleanWhite,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent
+                    disabledContainerColor = CleanWhite,
+                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent
                 ),
                 modifier = Modifier
                     .weight(1f)
-                    .height(42.dp)
+                    .height(48.dp)
             )
 
             Spacer(modifier = Modifier.width(8.dp))

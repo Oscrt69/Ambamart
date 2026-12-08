@@ -2,6 +2,7 @@ package com.example.ambamart.data.repository
 
 import android.graphics.Bitmap
 import com.example.ambamart.data.model.*
+import com.example.ambamart.utils.LocationHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -23,16 +24,109 @@ object AmbamartRepository {
     // ----------------------------------------------------
     // STORES
     // ----------------------------------------------------
-    // STORES (Dimulai kosong, cabang baru muncul saat Owner di-ACC Admin)
-    // ----------------------------------------------------
-    private val _stores = MutableStateFlow<List<Store>>(emptyList())
+    private val defaultStores = listOf(
+        Store(
+            id = "store_sudirman",
+            name = "Ambamart Sudirman",
+            address = "Jl. Jend. Sudirman No. 45, Jakarta Pusat",
+            phone = "021-5550101",
+            rating = 4.9,
+            distanceKm = 0.5,
+            openingHours = "24 Jam",
+            latitude = -6.2088,
+            longitude = 106.8456
+        ),
+        Store(
+            id = "store_diponegoro",
+            name = "Ambamart Diponegoro",
+            address = "Jl. Diponegoro No. 12, Jakarta Pusat",
+            phone = "021-5550102",
+            rating = 4.8,
+            distanceKm = 1.2,
+            openingHours = "07.00 - 22.00",
+            latitude = -6.1985,
+            longitude = 106.8523
+        ),
+        Store(
+            id = "store_merdeka",
+            name = "Ambamart Medan Merdeka",
+            address = "Jl. Medan Merdeka Barat No. 8, Jakarta Pusat",
+            phone = "021-5550103",
+            rating = 4.7,
+            distanceKm = 2.8,
+            openingHours = "06.00 - 23.00",
+            latitude = -6.1754,
+            longitude = 106.8272
+        )
+    )
+
+    private val _stores = MutableStateFlow<List<Store>>(defaultStores)
     val stores: StateFlow<List<Store>> = _stores.asStateFlow()
 
-    private val _selectedStore = MutableStateFlow<Store?>(null)
+    private val _selectedStore = MutableStateFlow<Store?>(defaultStores.firstOrNull())
     val selectedStore: StateFlow<Store?> = _selectedStore.asStateFlow()
 
     fun selectStore(store: Store?) {
         _selectedStore.value = store
+    }
+
+    fun updateStoreDistances(userLat: Double, userLng: Double) {
+        _stores.update { currentStores ->
+            currentStores.map { s ->
+                val dist = LocationHelper.calculateDistanceKm(userLat, userLng, s.latitude, s.longitude)
+                s.copy(distanceKm = dist)
+            }.sortedBy { it.distanceKm }
+        }
+        val currentSelected = _selectedStore.value
+        if (currentSelected != null) {
+            val updated = _stores.value.find { it.id == currentSelected.id }
+            if (updated != null) {
+                _selectedStore.value = updated
+            }
+        }
+    }
+
+    // ----------------------------------------------------
+    // E-MONEY & NFC
+    // ----------------------------------------------------
+    private val defaultEMoney = EMoneyCard(
+        id = "card_bca_flazz_01",
+        cardType = EMoneyType.BCA_FLAZZ,
+        cardNumber = "6019 8820 4912 1982",
+        balance = 175_000L,
+        holderName = "Member Ambamart"
+    )
+
+    private val _activeEMoneyCard = MutableStateFlow<EMoneyCard?>(defaultEMoney)
+    val activeEMoneyCard: StateFlow<EMoneyCard?> = _activeEMoneyCard.asStateFlow()
+
+    fun setActiveEMoneyCard(card: EMoneyCard) {
+        _activeEMoneyCard.value = card
+    }
+
+    fun topUpEMoney(amount: Long): Result<Long> {
+        val currentCard = _activeEMoneyCard.value ?: return Result.failure(Exception("Kartu E-Money tidak terdeteksi. Silakan tempelkan kartu pada sensor NFC."))
+        val currentUser = _currentUser.value ?: return Result.failure(Exception("Harap login terlebih dahulu."))
+
+        if (currentUser.fakeMoneyBalance < amount) {
+            return Result.failure(Exception("Saldo Fake Money tidak cukup (Rp ${currentUser.fakeMoneyBalance}) untuk Top-up Rp $amount"))
+        }
+
+        // Deduct user fake money and add to e-money card balance
+        _users.update { list ->
+            list.map { u ->
+                if (u.id == currentUser.id) {
+                    u.copy(fakeMoneyBalance = u.fakeMoneyBalance - amount)
+                } else u
+            }.toMutableList()
+        }
+        _currentUser.update { u -> u?.copy(fakeMoneyBalance = (u.fakeMoneyBalance - amount).coerceAtLeast(0L)) }
+
+        val newBalance = currentCard.balance + amount
+        val updatedCard = currentCard.copy(balance = newBalance)
+        _activeEMoneyCard.value = updatedCard
+
+        return Result.success(newBalance)
     }
 
     // ----------------------------------------------------
@@ -152,9 +246,72 @@ object AmbamartRepository {
     }
 
     // ----------------------------------------------------
-    // PRODUCTS (Dimulai dari kosong, produk diinput oleh masing-masing Pemilik Toko)
+    // PRODUCTS
     // ----------------------------------------------------
-    private val _products = MutableStateFlow<List<Product>>(emptyList())
+    private val defaultProducts = listOf(
+        Product(
+            id = "prod_01",
+            storeId = "store_sudirman",
+            name = "Air Mineral Kemasan 600ml",
+            category = ProductCategory.MAKANAN_MINUMAN,
+            price = 4500L,
+            originalPrice = 5000L,
+            stock = 120,
+            description = "Air mineral pegunungan segar berkualitas tinggi.",
+            isPromo = true,
+            dummyEmoji = "💧"
+        ),
+        Product(
+            id = "prod_02",
+            storeId = "store_sudirman",
+            name = "Frozen Nugget Ayam 500g",
+            category = ProductCategory.MAKANAN_MINUMAN,
+            price = 35000L,
+            originalPrice = 42000L,
+            stock = 45,
+            description = "Nugget ayam renyah dan gurih, praktis untuk digoreng.",
+            isPromo = false,
+            dummyEmoji = "🍗"
+        ),
+        Product(
+            id = "prod_03",
+            storeId = "store_diponegoro",
+            name = "Susu Kental Manis Putih 370g",
+            category = ProductCategory.MAKANAN_MINUMAN,
+            price = 15500L,
+            originalPrice = 17000L,
+            stock = 80,
+            description = "Susu kental manis lezat untuk campuran minuman dan kue.",
+            isPromo = true,
+            dummyEmoji = "🥛"
+        ),
+        Product(
+            id = "prod_04",
+            storeId = "store_merdeka",
+            name = "Smartphone Kentang RAM 4GB",
+            category = ProductCategory.ELEKTRONIK,
+            price = 1250000L,
+            originalPrice = 1499000L,
+            stock = 15,
+            description = "Smartphone ekonomis untuk kebutuhan harian dan sosmed.",
+            isPromo = false,
+            dummyEmoji = "📱"
+        ),
+        Product(
+            id = "prod_05",
+            storeId = "store_sudirman",
+            name = "Laptop Basing Core i3 Gen 11",
+            category = ProductCategory.ELEKTRONIK,
+            price = 4899000L,
+            originalPrice = 5500000L,
+            stock = 8,
+            description = "Laptop andal untuk kuliah, kerja kantoran, dan multimedia ringan.",
+            isPromo = true,
+            dummyEmoji = "💻"
+        )
+    )
+
+    private val _products = MutableStateFlow<List<Product>>(defaultProducts)
     val products: StateFlow<List<Product>> = _products.asStateFlow()
 
     fun addProduct(
@@ -316,6 +473,20 @@ object AmbamartRepository {
             }
             // Deduct fake money
             _currentUser.update { it?.copy(fakeMoneyBalance = it.fakeMoneyBalance - totalAmount) }
+        }
+
+        // Check NFC Tap E-Money Balance if chosen
+        if (paymentMethod == PaymentMethod.NFC_TAP_EMONEY) {
+            val emoney = _activeEMoneyCard.value
+            if (emoney == null) {
+                return Result.failure(Exception("Kartu E-Money/Flazz belum terdeteksi. Harap tempelkan kartu pada sensor NFC."))
+            }
+            if (emoney.balance < totalAmount) {
+                return Result.failure(Exception("Saldo Kartu ${emoney.cardType.displayName} (${emoney.cardNumber}) tidak mencukupi (Rp ${emoney.balance}). Silakan top-up terlebih dahulu."))
+            }
+            // Deduct E-money card balance
+            val updatedBalance = emoney.balance - totalAmount
+            _activeEMoneyCard.value = emoney.copy(balance = updatedBalance)
         }
 
         // Poin: 10% dari harga bayar (tanpa koma)

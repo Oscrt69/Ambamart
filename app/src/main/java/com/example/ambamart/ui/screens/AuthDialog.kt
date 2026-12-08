@@ -36,8 +36,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import com.example.ambamart.data.repository.AmbamartRepository
 import com.example.ambamart.ui.theme.*
+import com.example.ambamart.utils.BiometricHelper
 import com.example.ambamart.utils.ImageHelper
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -267,6 +269,48 @@ fun AuthDialog(
                                 .height(44.dp)
                         ) {
                             Text("Masuk Sekarang", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        // Biometric Login Button
+                        OutlinedButton(
+                            onClick = {
+                                val activity = context as? FragmentActivity
+                                if (activity != null) {
+                                    BiometricHelper.showBiometricPrompt(
+                                        activity = activity,
+                                        title = "Login Biometrik Ambamart",
+                                        subtitle = "Tempelkan sidik jari Anda untuk masuk",
+                                        onSuccess = {
+                                            val res = AmbamartRepository.login("member_trial", "123")
+                                            if (res.isSuccess) {
+                                                onSuccess()
+                                            } else {
+                                                errorMessage = "Gagal login biometrik."
+                                            }
+                                        },
+                                        onError = { err ->
+                                            errorMessage = "Autentikasi biometrik: $err"
+                                        }
+                                    )
+                                } else {
+                                    errorMessage = "Perangkat tidak mendukung biometrik."
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(40.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = AlfaRed)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Fingerprint,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Login dengan Fingerprint / Biometrik", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
 
                         // Contoh Akun Terdaftar untuk Login Tiap Role
