@@ -43,7 +43,6 @@ fun HomeScreen(
     onAddToCart: (Product) -> Unit,
     onUpdateQuantity: (Product, Int) -> Unit,
     onRequireLogin: () -> Unit,
-    onOpenRegisterOwner: () -> Unit,
     onAdjustFakeMoneyClick: () -> Unit,
     onBannerPromoClick: () -> Unit,
     tierConfigs: Map<MemberTier, TierConfig> = getDefaultTierConfigs(),
@@ -92,7 +91,7 @@ fun HomeScreen(
             }
         }
 
-        // 2. KONDISI 1: JIKA BELUM ADA TOKO SAMA SEKALI (BELUM ADA OWNER DI-ACC ADMIN)
+        // 2. KONDISI 1: JIKA BELUM ADA TOKO SAMA SEKALI (CABANG DIBUKA OLEH ADMIN)
         if (stores.isEmpty()) {
             item(span = { GridItemSpan(2) }) {
                 Card(
@@ -132,28 +131,12 @@ fun HomeScreen(
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Karena akun Pemilik Toko belum terdaftar, belum ada gerai toko yang beroperasi. Silakan mendaftar jadi Pemilik Toko dan ajukan verifikasi ke Admin.",
+                            text = "Gerai Ambamart belum bisa dimuat. Periksa koneksi internet Anda, lalu coba lagi beberapa saat lagi.",
                             fontSize = 12.sp,
                             color = TextSecondary,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             lineHeight = 18.sp
                         )
-
-                        Spacer(modifier = Modifier.height(18.dp))
-
-                        Button(
-                            onClick = {
-                                if (user == null) onRequireLogin()
-                                else onOpenRegisterOwner()
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = AlfaRed),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Default.AddBusiness, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Daftar Jadi Pemilik Toko", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        }
                     }
                 }
             }
@@ -466,7 +449,7 @@ fun HomeScreen(
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "Pemilik toko (${selectedStore.name}) belum menambahkan produk dagangan. Silakan tambahkan produk di dashboard 'Toko Saya' pada akun Pemilik Toko.",
+                                    text = "${selectedStore.name} belum menjual produk. Silakan pilih cabang Ambamart lain.",
                                     fontSize = 12.sp,
                                     color = TextSecondary,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,

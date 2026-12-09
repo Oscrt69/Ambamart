@@ -17,7 +17,10 @@ enum class OrderStatus(val title: String) {
     SIAP_DIAMBIL("Siap Diambil di Toko"),
     DALAM_PENGANTARAN("Kurir Sedang Mengantar"),
     SELESAI("Selesai"),
-    DIBATALKAN("Dibatalkan")
+    DIBATALKAN("Gagal");
+
+    /** Finished orders (done or failed) move from the active list to the order history. */
+    val isFinished: Boolean get() = this == SELESAI || this == DIBATALKAN
 }
 
 data class OrderItem(
@@ -47,8 +50,7 @@ data class Order(
     val pickupQrContent: String? = null, // plain text format untuk scan
     val paymentMethod: PaymentMethod,
     val status: OrderStatus,
-    val createdAt: Long = System.currentTimeMillis(),
-    val deliveryCountdownSeconds: Int = 180 // 3 menit (180 detik)
+    val createdAt: Long = System.currentTimeMillis()
 )
 
 data class TokopayConfig(

@@ -125,26 +125,3 @@ data class User(
     val dummyAvatarKey: String = "avatar_1",
     val associatedStoreId: String? = null
 )
-
-enum class ApplicationStatus {
-    PENDING,
-    APPROVED,
-    REJECTED
-}
-
-data class StoreOwnerApplication(
-    val id: String,
-    val userId: String,
-    val username: String,
-    val fullName: String,
-    val nik: String,
-    val storeName: String,
-    val storeAddress: String,
-    val storePhone: String,
-    val latitude: Double = -6.2088,
-    val longitude: Double = 106.8456,
-    val ktpPhotoBitmap: Bitmap? = null,
-    val submissionDate: String,
-    val status: ApplicationStatus = ApplicationStatus.PENDING,
-    val rejectionReason: String? = null
-)

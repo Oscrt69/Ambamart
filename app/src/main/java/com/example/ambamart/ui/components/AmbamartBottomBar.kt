@@ -21,8 +21,16 @@ enum class AmbamartTab(val title: String, val icon: ImageVector) {
     PROMO("Promo & Poin", Icons.Default.CardGiftcard),
     ORDERS("Pesanan", Icons.Default.ReceiptLong),
     OWNER_DASHBOARD("Toko Saya", Icons.Default.Inventory),
+    OWNER_SCAN("Scan QR", Icons.Default.QrCodeScanner),
     ADMIN_PANEL("Admin", Icons.Default.AdminPanelSettings),
     PROFILE("Akun", Icons.Default.Person)
+}
+
+/** Each role only reaches its own features: buyers shop, owners run their store, admin manages the system. */
+fun tabsFor(role: UserRole?): List<AmbamartTab> = when (role) {
+    UserRole.STORE_OWNER -> listOf(AmbamartTab.OWNER_DASHBOARD, AmbamartTab.OWNER_SCAN, AmbamartTab.PROFILE)
+    UserRole.ADMIN -> listOf(AmbamartTab.ADMIN_PANEL, AmbamartTab.PROFILE)
+    else -> listOf(AmbamartTab.HOME, AmbamartTab.PROMO, AmbamartTab.ORDERS, AmbamartTab.PROFILE)
 }
 
 @Composable
@@ -36,29 +44,14 @@ fun AmbamartBottomBar(
         containerColor = CleanWhite,
         tonalElevation = 8.dp
     ) {
-        // Base tabs
-        val tabs = mutableListOf(
-            AmbamartTab.HOME,
-            AmbamartTab.PROMO,
-            AmbamartTab.ORDERS
-        )
-
-        // Contextual tabs depending on role
-        if (user?.role == UserRole.STORE_OWNER) {
-            tabs.add(AmbamartTab.OWNER_DASHBOARD)
-        } else if (user?.role == UserRole.ADMIN) {
-            tabs.add(AmbamartTab.ADMIN_PANEL)
-        }
-
-        tabs.add(AmbamartTab.PROFILE)
-
-        tabs.forEach { tab ->
+        tabsFor(user?.role).forEach { tab ->
             val isSelected = currentTab == tab
             NavigationBarItem(
                 selected = isSelected,
                 onClick = { onTabSelected(tab) },
                 icon = {
-                    if (tab == AmbamartTab.ORDERS && orderCount > 0) {
+                    // Badge = orders waiting for action: the buyer's active orders, or the owner's pickups to scan
+                    if ((tab == AmbamartTab.ORDERS || tab == AmbamartTab.OWNER_SCAN) && orderCount > 0) {
                         BadgedBox(
                             badge = {
                                 Badge(containerColor = AlfaRed) {

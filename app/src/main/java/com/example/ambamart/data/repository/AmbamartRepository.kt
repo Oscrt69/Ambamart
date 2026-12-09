@@ -10,7 +10,7 @@ import io.github.jan.supabase.auth.exception.AuthErrorCode
 import io.github.jan.supabase.auth.exception.AuthRestException
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.status.SessionStatus
-import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.exceptions.RestException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -34,12 +34,11 @@ import java.util.UUID
 /**
  * Single source of app data, backed by Supabase (see supabase/schema.sql).
  * StateFlows hold what the UI shows; writes update them immediately and are saved to Supabase
- * in the background, except login/register/checkout/application which wait for the server.
+ * in the background, except login/register/checkout and the owner/admin actions which wait for the server.
  */
 object AmbamartRepository {
 
     private const val TAG = "Ambamart"
-    private const val DELIVERY_SECONDS = 180 // 3 menit
     private val scope = CoroutineScope(Dispatchers.IO + Job())
 
     // ----------------------------------------------------
@@ -140,6 +139,8 @@ object AmbamartRepository {
             e is AuthRestException && e.errorCode == AuthErrorCode.EmailNotConfirmed ->
                 "Akun belum dikonfirmasi. Matikan 'Confirm email' di pengaturan Supabase Auth."
             e is java.io.IOException || e.cause is java.io.IOException -> "Tidak dapat terhubung ke server. Periksa koneksi internet."
+            // Server functions raise readable Indonesian messages; e.message would add URL and headers
+            e is RestException -> e.error
             else -> e.message ?: fallback
         }
     )
@@ -222,7 +223,7 @@ object AmbamartRepository {
 
     private fun clearUserData() {
         _orders.value = emptyList()
-        _ownerApplications.value = emptyList()
+        _ownerNames.value = emptyMap()
         _tokopayConfig.update { it.copy(apiKey = "", secretKey = "") }
     }
 
@@ -277,67 +278,34 @@ object AmbamartRepository {
     // ----------------------------------------------------
     // PRODUCTS (offline fallback until Supabase answers)
     // ----------------------------------------------------
+    // Keep in sync with the product seed in supabase/schema.sql
+    // Product(id, storeId, name, category, price, originalPrice, stock, description, isPromo, dummyEmoji)
     private val defaultProducts = listOf(
-        Product(
-            id = "prod_01",
-            storeId = "store_sudirman",
-            name = "Air Mineral Kemasan 600ml",
-            category = ProductCategory.MAKANAN_MINUMAN,
-            price = 4500L,
-            originalPrice = 5000L,
-            stock = 120,
-            description = "Air mineral pegunungan segar berkualitas tinggi.",
-            isPromo = true,
-            dummyEmoji = "💧"
-        ),
-        Product(
-            id = "prod_02",
-            storeId = "store_sudirman",
-            name = "Frozen Nugget Ayam 500g",
-            category = ProductCategory.MAKANAN_MINUMAN,
-            price = 35000L,
-            originalPrice = 42000L,
-            stock = 45,
-            description = "Nugget ayam renyah dan gurih, praktis untuk digoreng.",
-            isPromo = false,
-            dummyEmoji = "🍗"
-        ),
-        Product(
-            id = "prod_03",
-            storeId = "store_diponegoro",
-            name = "Susu Kental Manis Putih 370g",
-            category = ProductCategory.MAKANAN_MINUMAN,
-            price = 15500L,
-            originalPrice = 17000L,
-            stock = 80,
-            description = "Susu kental manis lezat untuk campuran minuman dan kue.",
-            isPromo = true,
-            dummyEmoji = "🥛"
-        ),
-        Product(
-            id = "prod_04",
-            storeId = "store_merdeka",
-            name = "Smartphone Kentang RAM 4GB",
-            category = ProductCategory.ELEKTRONIK,
-            price = 1250000L,
-            originalPrice = 1499000L,
-            stock = 15,
-            description = "Smartphone ekonomis untuk kebutuhan harian dan sosmed.",
-            isPromo = false,
-            dummyEmoji = "📱"
-        ),
-        Product(
-            id = "prod_05",
-            storeId = "store_sudirman",
-            name = "Laptop Basing Core i3 Gen 11",
-            category = ProductCategory.ELEKTRONIK,
-            price = 4899000L,
-            originalPrice = 5500000L,
-            stock = 8,
-            description = "Laptop andal untuk kuliah, kerja kantoran, dan multimedia ringan.",
-            isPromo = true,
-            dummyEmoji = "💻"
-        )
+        Product("prod_01", "store_sudirman", "Air Mineral Kemasan 600ml", ProductCategory.MAKANAN_MINUMAN, 4500, 5000, 120, "Air mineral pegunungan segar berkualitas tinggi.", true, "💧"),
+        Product("prod_02", "store_sudirman", "Frozen Nugget Ayam 500g", ProductCategory.MAKANAN_MINUMAN, 35000, 42000, 45, "Nugget ayam renyah dan gurih, praktis untuk digoreng.", false, "🍗"),
+        Product("prod_03", "store_diponegoro", "Susu Kental Manis Putih 370g", ProductCategory.MAKANAN_MINUMAN, 15500, 17000, 80, "Susu kental manis lezat untuk campuran minuman dan kue.", true, "🥛"),
+        Product("prod_04", "store_merdeka", "Smartphone Kentang RAM 4GB", ProductCategory.ELEKTRONIK, 1250000, 1499000, 15, "Smartphone ekonomis untuk kebutuhan harian dan sosmed.", false, "📱"),
+        Product("prod_05", "store_sudirman", "Laptop Basing Core i3 Gen 11", ProductCategory.ELEKTRONIK, 4899000, 5500000, 8, "Laptop andal untuk kuliah, kerja kantoran, dan multimedia ringan.", true, "💻"),
+        Product("prod_06", "store_sudirman", "Roti Tawar Gandum 400g", ProductCategory.MAKANAN_MINUMAN, 16500, null, 30, "Roti tawar gandum lembut untuk sarapan sehat.", false, "🍞"),
+        Product("prod_07", "store_sudirman", "Kopi Susu Gula Aren 250ml", ProductCategory.MAKANAN_MINUMAN, 9900, 12000, 60, "Kopi susu siap minum dengan manis gula aren.", true, "☕"),
+        Product("prod_08", "store_sudirman", "Kabel Data USB Type-C 1m", ProductCategory.ELEKTRONIK, 29000, null, 40, "Kabel data dan pengisian cepat untuk perangkat USB Type-C.", false, "🔌"),
+        Product("prod_09", "store_sudirman", "Sabun Cuci Piring Jeruk 780ml", ProductCategory.KEBUTUHAN_RUMAH, 14500, 16000, 50, "Ampuh mengangkat lemak dengan wangi jeruk segar.", true, "🧽"),
+        Product("prod_10", "store_sudirman", "Shampo Anti Ketombe 170ml", ProductCategory.PERAWATAN_DIRI, 23500, null, 35, "Membersihkan ketombe dan menyegarkan kulit kepala.", false, "🧴"),
+        Product("prod_11", "store_sudirman", "Pulpen Gel Hitam (Isi 3)", ProductCategory.LAINNYA, 12000, null, 80, "Pulpen gel tinta hitam yang lancar untuk menulis.", false, "🖊️"),
+        Product("prod_12", "store_diponegoro", "Mi Instan Goreng (Isi 5)", ProductCategory.MAKANAN_MINUMAN, 15000, 16500, 100, "Mi goreng instan favorit, praktis untuk stok di rumah.", true, "🍜"),
+        Product("prod_13", "store_diponegoro", "Teh Melati Kotak 200ml", ProductCategory.MAKANAN_MINUMAN, 4000, null, 90, "Teh melati manis dalam kemasan kotak.", false, "🧃"),
+        Product("prod_14", "store_diponegoro", "Power Bank 10.000 mAh", ProductCategory.ELEKTRONIK, 149000, 179000, 20, "Power bank ringkas dengan dua port USB.", true, "🔋"),
+        Product("prod_15", "store_diponegoro", "Deterjen Bubuk 800g", ProductCategory.KEBUTUHAN_RUMAH, 21000, null, 40, "Deterjen bubuk untuk pakaian bersih dan wangi.", false, "🧺"),
+        Product("prod_16", "store_diponegoro", "Tisu Wajah 250 Lembar", ProductCategory.KEBUTUHAN_RUMAH, 12500, 14000, 70, "Tisu wajah lembut dua lapis.", true, "🧻"),
+        Product("prod_17", "store_diponegoro", "Pasta Gigi Herbal 190g", ProductCategory.PERAWATAN_DIRI, 13000, null, 55, "Pasta gigi herbal untuk napas segar.", false, "🦷"),
+        Product("prod_18", "store_diponegoro", "Buku Tulis 38 Lembar (Isi 10)", ProductCategory.LAINNYA, 32000, null, 25, "Buku tulis bergaris untuk sekolah dan kuliah.", false, "📒"),
+        Product("prod_19", "store_merdeka", "Beras Premium 5kg", ProductCategory.MAKANAN_MINUMAN, 74000, 79000, 30, "Beras putih pulen kualitas premium.", true, "🍚"),
+        Product("prod_20", "store_merdeka", "Minyak Goreng 2L", ProductCategory.MAKANAN_MINUMAN, 36500, null, 40, "Minyak goreng sawit jernih kemasan pouch.", false, "🍳"),
+        Product("prod_21", "store_merdeka", "Earphone Bluetooth TWS", ProductCategory.ELEKTRONIK, 99000, 129000, 25, "Earphone nirkabel dengan casing pengisi daya.", true, "🎧"),
+        Product("prod_22", "store_merdeka", "Pembersih Lantai Lavender 800ml", ProductCategory.KEBUTUHAN_RUMAH, 17500, null, 35, "Membersihkan lantai dan meninggalkan wangi lavender.", false, "🧹"),
+        Product("prod_23", "store_merdeka", "Sabun Mandi Cair 450ml", ProductCategory.PERAWATAN_DIRI, 24900, 27500, 45, "Sabun mandi cair dengan pelembap.", true, "🛁"),
+        Product("prod_24", "store_merdeka", "Hand Sanitizer 100ml", ProductCategory.PERAWATAN_DIRI, 11000, null, 60, "Pembersih tangan tanpa bilas, membunuh kuman.", false, "🧼"),
+        Product("prod_25", "store_merdeka", "Payung Lipat Polos", ProductCategory.LAINNYA, 45000, null, 15, "Payung lipat ringkas untuk musim hujan.", false, "☂️")
     )
 
     private val _products = MutableStateFlow<List<Product>>(defaultProducts)
@@ -521,17 +489,11 @@ object AmbamartRepository {
     private val _orders = MutableStateFlow<List<Order>>(emptyList())
     val orders: StateFlow<List<Order>> = _orders.asStateFlow()
 
-    private fun deliverySecondsLeft(createdAt: Long): Int =
-        (DELIVERY_SECONDS - ((System.currentTimeMillis() - createdAt) / 1000)).toInt().coerceIn(0, DELIVERY_SECONDS)
-
     private suspend fun loadOrders() {
         val rows = SupabaseClient.db.from("orders").select {
             order("created_at", io.github.jan.supabase.postgrest.query.Order.DESCENDING)
         }.decodeList<OrderRow>()
-        _orders.value = rows.map { row ->
-            val order = row.toModel()
-            if (order.status == OrderStatus.DALAM_PENGANTARAN) order.copy(deliveryCountdownSeconds = deliverySecondsLeft(order.createdAt)) else order
-        }
+        _orders.value = rows.map { it.toModel() }
     }
 
     suspend fun checkout(
@@ -540,6 +502,7 @@ object AmbamartRepository {
         paymentMethod: PaymentMethod
     ): Result<Order> {
         val user = _currentUser.value ?: return Result.failure(Exception("Harus login sebagai Member untuk memesan."))
+        if (user.role != UserRole.MEMBER) return Result.failure(Exception("Hanya akun pembeli yang dapat berbelanja."))
         val itemsInCart = _cartItems.value
         if (itemsInCart.isEmpty()) return Result.failure(Exception("Keranjang belanja kosong."))
 
@@ -615,8 +578,7 @@ object AmbamartRepository {
             deliveryAddress = deliveryAddress,
             pickupQrContent = pickupQrContent,
             paymentMethod = paymentMethod,
-            status = if (fulfillmentType == FulfillmentType.AMBIL_DI_TOKO) OrderStatus.SIAP_DIAMBIL else OrderStatus.DALAM_PENGANTARAN,
-            deliveryCountdownSeconds = DELIVERY_SECONDS
+            status = if (fulfillmentType == FulfillmentType.AMBIL_DI_TOKO) OrderStatus.SIAP_DIAMBIL else OrderStatus.DALAM_PENGANTARAN
         )
 
         // Save the order first: nothing is charged locally if the server rejects it
@@ -636,134 +598,80 @@ object AmbamartRepository {
         }
         saveProfile()
 
-        // Save order & clear cart (delivery countdown runs in the ticker started in init)
+        // Save order & clear cart (the store owner later marks it finished or failed)
         _orders.update { listOf(newOrder) + it }
         clearCart()
 
         return Result.success(newOrder)
     }
 
-    /** Counts down deliveries from their creation time; the buyer's device marks them finished. */
-    private fun tickDeliveries() {
-        val uid = _currentUser.value?.id
-        val finished = mutableListOf<String>()
-        val updated = _orders.value.map { ord ->
-            if (ord.status != OrderStatus.DALAM_PENGANTARAN) return@map ord
-            val left = deliverySecondsLeft(ord.createdAt)
-            if (left == 0 && ord.userId == uid) {
-                finished += ord.id
-                ord.copy(deliveryCountdownSeconds = 0, status = OrderStatus.SELESAI)
-            } else ord.copy(deliveryCountdownSeconds = left)
-        }
-        _orders.value = updated
-        finished.forEach { saveOrderStatus(it, OrderStatus.SELESAI) }
-    }
-
-    fun completeOrder(orderId: String) {
-        val matched = _orders.value.filter { ord -> ord.id == orderId || ord.pickupQrContent?.contains(orderId) == true }
-        _orders.update { ordersList ->
-            ordersList.map { ord ->
-                if (ord in matched) ord.copy(status = OrderStatus.SELESAI, deliveryCountdownSeconds = 0) else ord
-            }
-        }
-        matched.forEach { saveOrderStatus(it.id, OrderStatus.SELESAI) }
-    }
-
-    private fun saveOrderStatus(orderId: String, status: OrderStatus) {
-        launchSync("update order status", onFailure = { loadOrders() }) {
-            SupabaseClient.db.from("orders").update({ set("status", status.name) }) { filter { eq("id", orderId) } }
-        }
+    /**
+     * Store owner finishes an order (SELESAI: picked up / delivered) or marks it failed (DIBATALKAN).
+     * The server checks the store, and a failed order refunds the buyer's Fake Money and points.
+     */
+    suspend fun closeOrder(orderId: String, status: OrderStatus): Result<Unit> = try {
+        SupabaseClient.db.rpc("set_order_status", buildJsonObject {
+            put("order_id", orderId)
+            put("new_status", status.name)
+        })
+        _orders.update { list -> list.map { if (it.id == orderId) it.copy(status = status) else it } }
+        Result.success(Unit)
+    } catch (e: Exception) {
+        Log.w(TAG, "close order failed", e)
+        Result.failure(friendlyError(e, "Gagal memperbarui status pesanan."))
     }
 
     // ----------------------------------------------------
-    // STORE OWNER REGISTRATION & APPROVAL (ADMIN)
-    // RLS returns the user's own application, or all of them for admin.
+    // STORE OWNERS (ADMIN): an owner account and its store are created together on the server
     // ----------------------------------------------------
-    private val _ownerApplications = MutableStateFlow<List<StoreOwnerApplication>>(emptyList())
-    val ownerApplications: StateFlow<List<StoreOwnerApplication>> = _ownerApplications.asStateFlow()
+    // Owner username by user id, for the admin's store list (RLS shows other profiles to admin only)
+    private val _ownerNames = MutableStateFlow<Map<String, String>>(emptyMap())
+    val ownerNames: StateFlow<Map<String, String>> = _ownerNames.asStateFlow()
 
-    private suspend fun loadOwnerApplications() {
-        val rows = SupabaseClient.db.from("owner_applications").select().decodeList<OwnerApplicationRow>()
-        _ownerApplications.value = rows.map { row ->
-            row.toModel().copy(ktpPhotoBitmap = row.ktpPath?.let { downloadImage(BUCKET_KTP, it, isPublic = false) })
-        }
+    private suspend fun loadOwnerNames() {
+        val rows = SupabaseClient.db.from("profiles").select {
+            filter { eq("role", UserRole.STORE_OWNER.name) }
+        }.decodeList<ProfileRow>()
+        _ownerNames.value = rows.associate { it.id to it.username }
     }
 
-    suspend fun submitStoreOwnerApplication(
-        fullName: String,
-        nik: String,
+    suspend fun createStoreOwner(
+        username: String,
+        password: String,
+        phone: String,
+        email: String,
         storeName: String,
         storeAddress: String,
         storePhone: String,
-        latitude: Double = -6.2088,
-        longitude: Double = 106.8456,
-        ktpBitmap: Bitmap?
-    ): Result<StoreOwnerApplication> {
-        val user = _currentUser.value ?: return Result.failure(Exception("Harus login untuk mendaftar pemilik toko."))
-        val dateStr = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(Date())
-        val app = StoreOwnerApplication(
-            id = "app_" + UUID.randomUUID().toString().take(6),
-            userId = user.id,
-            username = user.username,
-            fullName = fullName.trim(),
-            nik = nik.trim(),
-            storeName = storeName.trim(),
-            storeAddress = storeAddress.trim(),
-            storePhone = storePhone.trim(),
-            latitude = latitude,
-            longitude = longitude,
-            ktpPhotoBitmap = ktpBitmap,
-            submissionDate = dateStr,
-            status = ApplicationStatus.PENDING,
-            rejectionReason = null
-        )
-        return try {
-            val ktpPath = ktpBitmap?.let { uploadImage(BUCKET_KTP, "${user.id}/ktp-${System.currentTimeMillis()}.jpg", it) }
-            // Re-application cleanly replaces any previous application from this user
-            SupabaseClient.db.from("owner_applications").delete { filter { eq("user_id", user.id) } }
-            SupabaseClient.db.from("owner_applications").insert(OwnerApplicationRow.from(app, ktpPath))
-            _ownerApplications.update { list -> listOf(app) + list.filterNot { it.userId == user.id } }
-            Result.success(app)
-        } catch (e: Exception) {
-            Log.w(TAG, "submit application failed", e)
-            Result.failure(friendlyError(e, "Gagal mengirimkan pengajuan."))
-        }
-    }
-
-    fun approveStoreOwnerApplication(applicationId: String) {
-        _ownerApplications.update { list ->
-            list.map { if (it.id == applicationId) it.copy(status = ApplicationStatus.APPROVED) else it }
-        }
-        // Store creation and role upgrade happen together in a server function (admin-only)
-        launchSync("approve application", onFailure = { loadOwnerApplications() }) {
-            SupabaseClient.db.rpc("approve_store_owner_application", buildJsonObject { put("application_id", applicationId) })
-            loadStores()
-            loadOwnerApplications()
-        }
-    }
-
-    fun rejectStoreOwnerApplication(applicationId: String, reason: String = "") {
-        val finalReason = reason.ifBlank { "Data pengajuan belum memenuhi syarat verifikasi." }
-        _ownerApplications.update { list ->
-            list.map {
-                if (it.id == applicationId) {
-                    it.copy(status = ApplicationStatus.REJECTED, rejectionReason = finalReason)
-                } else it
-            }
-        }
-        launchSync("reject application", onFailure = { loadOwnerApplications() }) {
-            SupabaseClient.db.from("owner_applications").update({
-                set("status", ApplicationStatus.REJECTED.name)
-                set("rejection_reason", finalReason)
-            }) { filter { eq("id", applicationId) } }
-        }
+        openingHours: String,
+        latitude: Double,
+        longitude: Double
+    ): Result<Unit> = try {
+        // The server validates everything (admin only, unique username, password length, coordinates)
+        SupabaseClient.db.rpc("admin_create_store_owner", buildJsonObject {
+            put("owner_username", username.trim())
+            put("owner_password", password.trim())
+            put("owner_phone", phone)
+            put("owner_email", email)
+            put("store_name", storeName)
+            put("store_address", storeAddress)
+            put("store_phone", storePhone)
+            put("store_hours", openingHours)
+            put("store_lat", latitude)
+            put("store_lng", longitude)
+        })
+        loadStores()
+        loadOwnerNames()
+        Result.success(Unit)
+    } catch (e: Exception) {
+        Log.w(TAG, "create store owner failed", e)
+        Result.failure(friendlyError(e, "Gagal membuat akun owner."))
     }
 
     // ----------------------------------------------------
     // SYNC HELPERS
     // ----------------------------------------------------
     private const val BUCKET_IMAGES = "images"
-    private const val BUCKET_KTP = "ktp"
 
     // Downloaded images by storage path; paths are unique per upload, so entries never go stale
     private val imageCache = java.util.concurrent.ConcurrentHashMap<String, Bitmap>()
@@ -779,11 +687,10 @@ object AmbamartRepository {
         return path
     }
 
-    private suspend fun downloadImage(bucket: String, path: String, isPublic: Boolean = true): Bitmap? {
+    private suspend fun downloadImage(bucket: String, path: String): Bitmap? {
         imageCache[path]?.let { return it }
         return try {
-            val storage = SupabaseClient.storage.from(bucket)
-            val bytes = if (isPublic) storage.downloadPublic(path) else storage.downloadAuthenticated(path)
+            val bytes = SupabaseClient.storage.from(bucket).downloadPublic(path)
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.also { imageCache[path] = it }
         } catch (e: Exception) {
             Log.w(TAG, "image download failed: $bucket/$path", e)
@@ -813,7 +720,9 @@ object AmbamartRepository {
     private suspend fun refreshUserData() {
         if (SupabaseClient.auth.currentSessionOrNull() == null) return
         runCatching { loadOrders() }.onFailure { Log.w(TAG, "load orders failed", it) }
-        runCatching { loadOwnerApplications() }.onFailure { Log.w(TAG, "load applications failed", it) }
+        if (_currentUser.value?.role == UserRole.ADMIN) {
+            runCatching { loadOwnerNames() }.onFailure { Log.w(TAG, "load owner names failed", it) }
+        }
         runCatching { loadTokopaySecrets() }.onFailure { Log.w(TAG, "load tokopay secrets failed", it) }
     }
 
@@ -842,17 +751,10 @@ object AmbamartRepository {
                 delay(15_000)
                 if (_currentUser.value == null) continue
                 runCatching { loadCurrentUser() }.getOrNull()?.let { fresh ->
-                    // Keep the photo already shown; fresh data covers role/points changed by others (e.g. approval)
+                    // Keep the photo already shown; fresh data covers points/balance changed by others (e.g. failed-order refund)
                     _currentUser.value = fresh.copy(profilePhotoBitmap = fresh.profilePhotoBitmap ?: _currentUser.value?.profilePhotoBitmap)
                 }
                 refreshUserData()
-            }
-        }
-
-        scope.launch {
-            while (true) {
-                delay(1000L)
-                tickDeliveries()
             }
         }
     }

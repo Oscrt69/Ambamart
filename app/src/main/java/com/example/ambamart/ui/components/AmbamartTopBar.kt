@@ -143,8 +143,9 @@ fun AmbamartTopBar(
                 onValueChange = onSearchChange,
                 placeholder = {
                     Text(
-                        text = "Cari produk atau ucapkan...",
+                        text = "Cari produk...",
                         fontSize = 11.sp,
+                        maxLines = 1,
                         color = TextMuted
                     )
                 },

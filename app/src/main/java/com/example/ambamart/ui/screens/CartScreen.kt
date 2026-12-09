@@ -44,7 +44,6 @@ fun CartScreen(
     onClearCart: () -> Unit,
     onCheckoutSuccess: (Order) -> Unit,
     onBackClick: () -> Unit,
-    onOpenTokopayConfig: () -> Unit,
     tierConfigs: Map<MemberTier, TierConfig> = getDefaultTierConfigs(),
     modifier: Modifier = Modifier
 ) {
@@ -52,7 +51,7 @@ fun CartScreen(
     val tier = user?.let { getMemberTier(it.points) } ?: MemberTier.BRONZE
 
     var fulfillmentType by remember { mutableStateOf(FulfillmentType.AMBIL_DI_TOKO) }
-    var deliveryAddress by remember { mutableStateOf("Jl. Melati No. 10, RT 02/05, Jakarta") }
+    var deliveryAddress by remember { mutableStateOf("Jl. Teknik Kimia, Keputih, Sukolilo, Surabaya") }
     var selectedPaymentMethod by remember {
         mutableStateOf(
             if (user?.memberType == MemberType.UJI_COBA) PaymentMethod.FAKE_MONEY else PaymentMethod.QRIS_TOKOPAY
@@ -126,6 +125,7 @@ fun CartScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .navigationBarsPadding() // edge-to-edge: keep the pay button above the system nav bar
                             .padding(horizontal = 16.dp, vertical = 12.dp)
                     ) {
                         Row(
@@ -483,7 +483,7 @@ fun CartScreen(
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Surface(shape = RoundedCornerShape(4.dp), color = AlfaYellowLight) {
                                             Text(
-                                                "Estimasi 3 Menit",
+                                                "Diantar Kurir",
                                                 fontSize = 9.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = AlfaYellowDark,
@@ -530,24 +530,13 @@ fun CartScreen(
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Metode Pembayaran",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                    color = TextPrimary
-                                )
-
-                                TextButton(onClick = onOpenTokopayConfig) {
-                                    Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(14.dp), tint = AlfaRed)
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("API Tokopay", fontSize = 11.sp, color = AlfaRed, fontWeight = FontWeight.Bold)
-                                }
-                            }
+                            Text(
+                                text = "Metode Pembayaran",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                color = TextPrimary
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
 
                             // 1. QRIS Tokopay
                             Row(
@@ -675,7 +664,7 @@ fun CartScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text("Ongkos Kirim (3 Menit)", fontSize = 12.sp, color = TextSecondary)
+                                    Text("Ongkos Kirim", fontSize = 12.sp, color = TextSecondary)
                                     Text("Rp ${fmt.format(deliveryFee)}", fontSize = 12.sp, color = TextPrimary)
                                 }
                             }
@@ -765,11 +754,6 @@ fun CartScreen(
                     Text(
                         text = "Merchant: ${tokopayConfig.merchantId}",
                         fontSize = 10.sp,
-                        color = TextMuted
-                    )
-                    Text(
-                        text = "API Key: ${tokopayConfig.apiKey.take(8)}... | Secret: ${tokopayConfig.secretKey.take(8)}...",
-                        fontSize = 9.sp,
                         color = TextMuted
                     )
                 }

@@ -2,7 +2,6 @@ package com.example.ambamart.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -11,15 +10,14 @@ import com.example.ambamart.data.model.*
 import com.example.ambamart.data.repository.AmbamartRepository
 import com.example.ambamart.ui.components.*
 import com.example.ambamart.ui.screens.*
-import com.example.ambamart.ui.theme.CleanWhite
 import com.example.ambamart.ui.theme.SurfaceGray
 
 sealed class SubScreen {
     object Main : SubScreen()
     object Cart : SubScreen()
-    data class OrderDetail(val order: Order) : SubScreen()
-    object RegisterStoreOwner : SubScreen()
-    object TokopaySettings : SubScreen()
+    data class OrderDetail(val order: Order, val back: SubScreen = Main) : SubScreen()
+    object OrderHistory : SubScreen()
+    object AddStoreOwner : SubScreen()
 }
 
 @Composable
@@ -31,7 +29,7 @@ fun AmbamartApp() {
     val products by AmbamartRepository.products.collectAsState()
     val cartItems by AmbamartRepository.cartItems.collectAsState()
     val orders by AmbamartRepository.orders.collectAsState()
-    val ownerApplications by AmbamartRepository.ownerApplications.collectAsState()
+    val ownerNames by AmbamartRepository.ownerNames.collectAsState()
     val tokopayConfig by AmbamartRepository.tokopayConfig.collectAsState()
     val tierConfigs by AmbamartRepository.tierConfigs.collectAsState()
 
@@ -44,18 +42,28 @@ fun AmbamartApp() {
     var showAuthDialog by remember { mutableStateOf(false) }
     var showStorePicker by remember { mutableStateOf(false) }
 
-    // Hardware / System Back Button Handler
-    BackHandler(enabled = currentSubScreen !is SubScreen.Main) {
+    // Login / logout lands on the first tab of the new role (admin -> Admin, owner -> Toko Saya, buyer -> Belanja)
+    val roleTabs = tabsFor(user?.role)
+    LaunchedEffect(user?.role) {
+        currentTab = roleTabs.first()
         currentSubScreen = SubScreen.Main
     }
+    // Never render a tab of another role, even for the frame before the effect above runs
+    val activeTab = if (currentTab in roleTabs) currentTab else roleTabs.first()
+
+    val (finishedOrders, activeOrders) = orders.partition { it.status.isFinished }
+    val ownedStore = stores.find { it.ownerUserId == user?.id || it.id == user?.associatedStoreId }
+
+    fun goBack() {
+        currentSubScreen = (currentSubScreen as? SubScreen.OrderDetail)?.back ?: SubScreen.Main
+    }
+
+    // Hardware / System Back Button Handler
+    BackHandler(enabled = currentSubScreen !is SubScreen.Main) { goBack() }
 
     Scaffold(
         topBar = {
-            if (currentSubScreen is SubScreen.Main &&
-                currentTab != AmbamartTab.OWNER_DASHBOARD &&
-                currentTab != AmbamartTab.ADMIN_PANEL &&
-                currentTab != AmbamartTab.PROFILE
-            ) {
+            if (currentSubScreen is SubScreen.Main && activeTab == AmbamartTab.HOME) {
                 AmbamartTopBar(
                     selectedStore = selectedStore,
                     cartItemCount = cartItems.sumOf { it.quantity },
@@ -69,27 +77,33 @@ fun AmbamartApp() {
         bottomBar = {
             if (currentSubScreen is SubScreen.Main) {
                 AmbamartBottomBar(
-                    currentTab = currentTab,
+                    currentTab = activeTab,
                     onTabSelected = { tab ->
                         currentTab = tab
                         searchQuery = "" // Reset search when switching tabs
                     },
                     user = user,
-                    orderCount = orders.count { it.status == OrderStatus.DALAM_PENGANTARAN || it.status == OrderStatus.SIAP_DIAMBIL }
+                    // Owner: pickups waiting to be scanned; buyer: orders still in progress
+                    orderCount = if (user?.role == UserRole.STORE_OWNER) activeOrders.count { it.status == OrderStatus.SIAP_DIAMBIL }
+                    else activeOrders.size
                 )
             }
         },
+        // Each screen's own top bar draws behind the status bar; only the bars above are applied here
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = SurfaceGray
     ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                .imePadding()
         ) {
             Crossfade(targetState = currentSubScreen, label = "ScreenTransition") { screen ->
                 when (screen) {
                     is SubScreen.Main -> {
-                        when (currentTab) {
+                        when (activeTab) {
                             AmbamartTab.HOME -> {
                                 HomeScreen(
                                     user = user,
@@ -103,7 +117,6 @@ fun AmbamartApp() {
                                     onAddToCart = { prod -> AmbamartRepository.addToCart(prod) },
                                     onUpdateQuantity = { prod, qty -> AmbamartRepository.updateQuantity(prod.id, qty) },
                                     onRequireLogin = { showAuthDialog = true },
-                                    onOpenRegisterOwner = { currentSubScreen = SubScreen.RegisterStoreOwner },
                                     onAdjustFakeMoneyClick = { currentTab = AmbamartTab.PROFILE },
                                     onBannerPromoClick = { currentTab = AmbamartTab.PROMO },
                                     tierConfigs = tierConfigs
@@ -118,51 +131,52 @@ fun AmbamartApp() {
                             }
                             AmbamartTab.ORDERS -> {
                                 OrderHistoryScreen(
-                                    user = user,
-                                    orders = orders,
+                                    title = "Pesanan Saya",
+                                    orders = activeOrders,
+                                    emptyTitle = if (user == null) "Belum Masuk" else "Tidak Ada Pesanan Aktif",
+                                    emptySubtitle = if (user == null) "Masuk sebagai pembeli untuk melihat pesanan Anda"
+                                    else "Pesanan yang sedang diproses akan muncul di sini",
                                     onOrderClick = { ord -> currentSubScreen = SubScreen.OrderDetail(ord) },
-                                    onStartShoppingClick = { currentTab = AmbamartTab.HOME }
+                                    onStartShoppingClick = { currentTab = AmbamartTab.HOME },
+                                    onOpenHistory = if (user != null) {
+                                        { currentSubScreen = SubScreen.OrderHistory }
+                                    } else null
                                 )
                             }
                             AmbamartTab.OWNER_DASHBOARD -> {
                                 OwnerDashboardScreen(
-                                    user = user,
-                                    stores = stores,
-                                    selectedStore = selectedStore,
+                                    ownedStore = ownedStore,
                                     products = products,
+                                    orders = orders
+                                )
+                            }
+                            AmbamartTab.OWNER_SCAN -> {
+                                OwnerScanScreen(
+                                    ownedStore = ownedStore,
                                     orders = orders
                                 )
                             }
                             AmbamartTab.ADMIN_PANEL -> {
                                 AdminDashboardScreen(
-                                    applications = ownerApplications,
                                     stores = stores,
+                                    ownerNames = ownerNames,
                                     tokopayConfig = tokopayConfig,
                                     tierConfigs = tierConfigs,
-                                    onApproveApplication = { appId ->
-                                        AmbamartRepository.approveStoreOwnerApplication(appId)
-                                    },
-                                    onRejectApplication = { appId, reason ->
-                                        AmbamartRepository.rejectStoreOwnerApplication(appId, reason)
-                                    },
+                                    onAddOwnerClick = { currentSubScreen = SubScreen.AddStoreOwner },
                                     onSaveTokopayConfig = { mId, key, sec, sand ->
                                         AmbamartRepository.updateTokopayConfig(mId, key, sec, sand)
                                     },
                                     onSaveTierConfigs = { configs ->
                                         AmbamartRepository.updateTierConfigs(configs)
-                                    },
-                                    onBackClick = { currentTab = AmbamartTab.HOME }
+                                    }
                                 )
                             }
                             AmbamartTab.PROFILE -> {
                                 ProfileScreen(
                                     user = user,
+                                    ownedStore = ownedStore,
                                     onLoginClick = { showAuthDialog = true },
-                                    onLogoutClick = { AmbamartRepository.logout() },
-                                    onRegisterOwnerClick = { currentSubScreen = SubScreen.RegisterStoreOwner },
-                                    onOpenOwnerDashboard = { currentTab = AmbamartTab.OWNER_DASHBOARD },
-                                    onOpenAdminPanel = { currentTab = AmbamartTab.ADMIN_PANEL },
-                                    onOpenTokopayConfig = { currentSubScreen = SubScreen.TokopaySettings }
+                                    onLogoutClick = { AmbamartRepository.logout() }
                                 )
                             }
                         }
@@ -181,45 +195,38 @@ fun AmbamartApp() {
                             onCheckoutSuccess = { completedOrder ->
                                 currentSubScreen = SubScreen.OrderDetail(completedOrder)
                             },
-                            onBackClick = { currentSubScreen = SubScreen.Main },
-                            onOpenTokopayConfig = { currentSubScreen = SubScreen.TokopaySettings }
+                            onBackClick = { goBack() }
                         )
                     }
 
                     is SubScreen.OrderDetail -> {
-                        // Find latest instance from repository orders list to receive real-time delivery countdown updates
+                        // Latest instance from the repository, so a status set by the store owner shows up
                         val liveOrder = orders.find { it.id == screen.order.id } ?: screen.order
                         OrderDetailScreen(
                             order = liveOrder,
-                            onBackClick = { currentSubScreen = SubScreen.Main }
+                            onBackClick = { goBack() }
                         )
                     }
 
-                    is SubScreen.RegisterStoreOwner -> {
-                        StoreOwnerRegisterScreen(
-                            user = user,
-                            applications = ownerApplications,
-                            onBackClick = { currentSubScreen = SubScreen.Main },
-                            onSuccessSubmitted = { /* kept on screen to see pending status */ }
+                    is SubScreen.OrderHistory -> {
+                        OrderHistoryScreen(
+                            title = "Riwayat Pesanan",
+                            orders = finishedOrders,
+                            emptyTitle = "Belum Ada Riwayat",
+                            emptySubtitle = "Pesanan yang selesai atau gagal akan muncul di sini",
+                            onOrderClick = { ord -> currentSubScreen = SubScreen.OrderDetail(ord, back = SubScreen.OrderHistory) },
+                            onStartShoppingClick = {
+                                currentTab = AmbamartTab.HOME
+                                currentSubScreen = SubScreen.Main
+                            },
+                            onBackClick = { goBack() }
                         )
                     }
 
-                    is SubScreen.TokopaySettings -> {
-                        AdminDashboardScreen(
-                            applications = ownerApplications,
-                            stores = stores,
-                            tokopayConfig = tokopayConfig,
-                            tierConfigs = tierConfigs,
-                            onApproveApplication = { AmbamartRepository.approveStoreOwnerApplication(it) },
-                            onRejectApplication = { id, reason -> AmbamartRepository.rejectStoreOwnerApplication(id, reason) },
-                            onSaveTokopayConfig = { mId, key, sec, sand ->
-                                AmbamartRepository.updateTokopayConfig(mId, key, sec, sand)
-                            },
-                            onSaveTierConfigs = { configs ->
-                                AmbamartRepository.updateTierConfigs(configs)
-                            },
-                            initialTab = 1, // Langsung fokus ke tab Pengaturan QRIS Tokopay
-                            onBackClick = { currentSubScreen = SubScreen.Main }
+                    is SubScreen.AddStoreOwner -> {
+                        AddStoreOwnerScreen(
+                            onBackClick = { goBack() },
+                            onCreated = { goBack() }
                         )
                     }
                 }

@@ -131,9 +131,7 @@ data class OrderRow(
         pointsEarned = pointsEarned, fulfillmentType = FulfillmentType.valueOf(fulfillmentType),
         deliveryAddress = deliveryAddress, pickupQrContent = pickupQrContent,
         paymentMethod = PaymentMethod.valueOf(paymentMethod), status = OrderStatus.valueOf(status),
-        createdAt = createdAt,
-        // Countdown only runs on the buyer's device; others see the remaining time as 0
-        deliveryCountdownSeconds = 0
+        createdAt = createdAt
     )
 
     companion object {
@@ -146,40 +144,6 @@ data class OrderRow(
             pointsEarned = o.pointsEarned, fulfillmentType = o.fulfillmentType.name, deliveryAddress = o.deliveryAddress,
             pickupQrContent = o.pickupQrContent, paymentMethod = o.paymentMethod.name, status = o.status.name,
             createdAt = o.createdAt
-        )
-    }
-}
-
-@Serializable
-data class OwnerApplicationRow(
-    val id: String,
-    @SerialName("user_id") val userId: String,
-    val username: String,
-    @SerialName("full_name") val fullName: String,
-    val nik: String,
-    @SerialName("store_name") val storeName: String,
-    @SerialName("store_address") val storeAddress: String,
-    @SerialName("store_phone") val storePhone: String,
-    val latitude: Double,
-    val longitude: Double,
-    @SerialName("ktp_path") val ktpPath: String? = null,
-    @SerialName("submission_date") val submissionDate: String,
-    val status: String = "PENDING",
-    @SerialName("rejection_reason") val rejectionReason: String? = null
-) {
-    fun toModel() = StoreOwnerApplication(
-        id = id, userId = userId, username = username, fullName = fullName, nik = nik,
-        storeName = storeName, storeAddress = storeAddress, storePhone = storePhone,
-        latitude = latitude, longitude = longitude, submissionDate = submissionDate,
-        status = ApplicationStatus.valueOf(status), rejectionReason = rejectionReason
-    )
-
-    companion object {
-        fun from(a: StoreOwnerApplication, ktpPath: String?) = OwnerApplicationRow(
-            id = a.id, userId = a.userId, username = a.username, fullName = a.fullName, nik = a.nik,
-            storeName = a.storeName, storeAddress = a.storeAddress, storePhone = a.storePhone,
-            latitude = a.latitude, longitude = a.longitude, ktpPath = ktpPath,
-            submissionDate = a.submissionDate, status = a.status.name, rejectionReason = a.rejectionReason
         )
     }
 }

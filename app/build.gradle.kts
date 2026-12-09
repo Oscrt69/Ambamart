@@ -51,6 +51,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("org.osmdroid:osmdroid-android:6.1.20")
     implementation("com.google.zxing:core:3.5.3")
+    // Owner's pickup QR scanner: camera UI provided by Google Play services (no camera permission needed)
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     // supabase-kt 3.6.x is the last line built with Kotlin 2.3 (readable by this project's Kotlin 2.2)
     implementation(platform("io.github.jan-tennert.supabase:bom:3.6.0"))
     implementation("io.github.jan-tennert.supabase:auth-kt")

@@ -175,7 +175,7 @@ fun MemberCardView(
                                     letterSpacing = 1.sp
                                 )
                                 Text(
-                                    text = "ID: #${user.id.uppercase()}",
+                                    text = "ID: #${user.id.take(8).uppercase()}",
                                     color = CleanWhite.copy(alpha = 0.8f),
                                     fontSize = 11.sp,
                                     fontFamily = FontFamily.Monospace

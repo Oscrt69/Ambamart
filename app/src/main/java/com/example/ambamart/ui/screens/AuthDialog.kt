@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -57,6 +58,25 @@ fun AuthDialog(
     // Login state
     var loginUsername by remember { mutableStateOf("") }
     var loginPassword by remember { mutableStateOf("") }
+    var isLoggingIn by remember { mutableStateOf(false) }
+
+    fun login(username: String, password: String) {
+        if (username.isBlank()) {
+            errorMessage = "Username tidak boleh kosong!"
+            return
+        }
+        errorMessage = null
+        isLoggingIn = true
+        coroutineScope.launch {
+            val res = AmbamartRepository.login(username, password)
+            isLoggingIn = false
+            if (res.isSuccess) {
+                onSuccess()
+            } else {
+                errorMessage = res.exceptionOrNull()?.message ?: "Gagal login."
+            }
+        }
+    }
 
     // Register state
     var regUsername by remember { mutableStateOf("") }
@@ -245,6 +265,7 @@ fun AuthDialog(
                             label = { Text("Password") },
                             leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
                             visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -252,27 +273,19 @@ fun AuthDialog(
                         Spacer(modifier = Modifier.height(4.dp))
 
                         Button(
-                            onClick = {
-                                if (loginUsername.isBlank()) {
-                                    errorMessage = "Username tidak boleh kosong!"
-                                    return@Button
-                                }
-                                coroutineScope.launch {
-                                    val res = AmbamartRepository.login(loginUsername, loginPassword)
-                                    if (res.isSuccess) {
-                                        onSuccess()
-                                    } else {
-                                        errorMessage = res.exceptionOrNull()?.message ?: "Gagal login."
-                                    }
-                                }
-                            },
+                            onClick = { login(loginUsername, loginPassword) },
+                            enabled = !isLoggingIn,
                             colors = ButtonDefaults.buttonColors(containerColor = AlfaRed),
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(44.dp)
                         ) {
-                            Text("Masuk Sekarang", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            if (isLoggingIn) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = CleanWhite, strokeWidth = 2.dp)
+                            } else {
+                                Text("Masuk Sekarang", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
                         }
 
                         Spacer(modifier = Modifier.height(4.dp))
@@ -319,65 +332,42 @@ fun AuthDialog(
                             Text("Login dengan Fingerprint / Biometrik", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
 
-                        // Contoh Akun Terdaftar untuk Login Tiap Role
+                        // Akun demo tiap role: sekali ketuk langsung masuk.
+                        // Keep in sync with the demo accounts seeded in supabase/schema.sql
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Pilih akun role terdaftar untuk login (Password: 123):",
+                            text = "Masuk cepat dengan akun demo (password: 123):",
                             fontSize = 11.sp,
                             color = TextSecondary,
                             fontWeight = FontWeight.SemiBold
                         )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = {
-                                    loginUsername = "admin"
-                                    loginPassword = "123"
-                                    errorMessage = null
-                                },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(6.dp),
-                                contentPadding = PaddingValues(4.dp)
+                        listOf(
+                            "admin" to "Admin",
+                            "owner_rusdi" to "Owner Rusdi",
+                            "owner_nasir" to "Owner Nasir",
+                            "owner_rizman" to "Owner Rizman",
+                            "member_trial" to "Pembeli Uji Coba",
+                            "member_biasa" to "Pembeli Biasa"
+                        ).chunked(3).forEach { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text("Admin", fontSize = 10.sp, color = TextPrimary)
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    loginUsername = "owner"
-                                    loginPassword = "123"
-                                    errorMessage = null
-                                },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(6.dp),
-                                contentPadding = PaddingValues(4.dp)
-                            ) {
-                                Text("Owner", fontSize = 10.sp, color = TextPrimary)
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    loginUsername = "member_trial"
-                                    loginPassword = "123"
-                                    errorMessage = null
-                                },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(6.dp),
-                                contentPadding = PaddingValues(4.dp)
-                            ) {
-                                Text("Uji Coba", fontSize = 10.sp, color = TextPrimary)
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    loginUsername = "member_biasa"
-                                    loginPassword = "123"
-                                    errorMessage = null
-                                },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(6.dp),
-                                contentPadding = PaddingValues(4.dp)
-                            ) {
-                                Text("Biasa", fontSize = 10.sp, color = TextPrimary)
+                                row.forEach { (username, label) ->
+                                    OutlinedButton(
+                                        onClick = {
+                                            loginUsername = username
+                                            loginPassword = "123"
+                                            login(username, "123")
+                                        },
+                                        enabled = !isLoggingIn,
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(6.dp),
+                                        contentPadding = PaddingValues(4.dp)
+                                    ) {
+                                        Text(label, fontSize = 10.sp, color = TextPrimary, textAlign = TextAlign.Center, lineHeight = 12.sp)
+                                    }
+                                }
                             }
                         }
                     } else {
@@ -488,6 +478,7 @@ fun AuthDialog(
                             label = { Text("Password") },
                             leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
                             visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )

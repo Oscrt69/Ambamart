@@ -190,7 +190,7 @@ fun StorePickerDialog(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Toko baru akan muncul setelah Calon Owner mendaftar dan disetujui (ACC) oleh Admin.",
+                                text = "Gerai Ambamart belum bisa dimuat. Periksa koneksi internet Anda.",
                                 fontSize = 12.sp,
                                 color = TextSecondary,
                                 textAlign = TextAlign.Center

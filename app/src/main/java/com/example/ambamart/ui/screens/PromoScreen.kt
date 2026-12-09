@@ -236,7 +236,7 @@ fun PromoScreen(
             }
 
             val vouchers = listOf(
-                "AMBAMARTGRATISONGKIR" to "Gratis Ongkir Pengantaran ke Rumah 3 Menit",
+                "AMBAMARTGRATISONGKIR" to "Gratis Ongkir Pengantaran ke Rumah",
                 "SARAPANHEMAT10" to "Diskon Tambahan 10% Roti & Susu Segar",
                 "POINDOBELWEEKEND" to "Bonus 2x Poin Ambamart Setiap Akhir Pekan"
             )

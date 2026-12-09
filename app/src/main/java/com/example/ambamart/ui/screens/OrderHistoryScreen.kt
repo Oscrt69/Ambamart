@@ -7,8 +7,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DeliveryDining
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -23,20 +25,24 @@ import androidx.compose.ui.unit.sp
 import com.example.ambamart.data.model.FulfillmentType
 import com.example.ambamart.data.model.Order
 import com.example.ambamart.data.model.OrderStatus
-import com.example.ambamart.data.model.User
 import com.example.ambamart.ui.theme.*
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/** Order list used twice: active orders (Pesanan tab, with a Riwayat button) and the finished-order history (with back). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OrderHistoryScreen(
-    user: User?,
+    title: String,
     orders: List<Order>,
+    emptyTitle: String,
+    emptySubtitle: String,
     onOrderClick: (Order) -> Unit,
     onStartShoppingClick: () -> Unit,
+    onOpenHistory: (() -> Unit)? = null,
+    onBackClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val fmt = remember { NumberFormat.getNumberInstance(Locale("id", "ID")) }
@@ -47,11 +53,27 @@ fun OrderHistoryScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Riwayat Pesanan",
+                        text = title,
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
                         color = CleanWhite
                     )
+                },
+                navigationIcon = {
+                    if (onBackClick != null) {
+                        IconButton(onClick = onBackClick) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = CleanWhite)
+                        }
+                    }
+                },
+                actions = {
+                    if (onOpenHistory != null) {
+                        TextButton(onClick = onOpenHistory) {
+                            Icon(Icons.Default.History, contentDescription = null, tint = CleanWhite, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Riwayat", color = CleanWhite, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = AlfaRed)
             )
@@ -65,19 +87,23 @@ fun OrderHistoryScreen(
                     .background(SurfaceGray),
                 contentAlignment = Alignment.Center
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.padding(horizontal = 32.dp)
+                ) {
                     Text("📦", fontSize = 52.sp)
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "Belum Ada Pesanan",
+                        text = emptyTitle,
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp,
                         color = TextPrimary
                     )
                     Text(
-                        text = "Pesanan yang Anda buat akan muncul di sini",
+                        text = emptySubtitle,
                         fontSize = 12.sp,
-                        color = TextSecondary
+                        color = TextSecondary,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(
@@ -103,6 +129,7 @@ fun OrderHistoryScreen(
                         OrderStatus.SELESAI -> SuccessGreen
                         OrderStatus.SIAP_DIAMBIL -> AlfaBlue
                         OrderStatus.DALAM_PENGANTARAN -> AlfaYellowDark
+                        OrderStatus.DIBATALKAN -> AlfaRed
                         else -> TextPrimary
                     }
 
@@ -191,7 +218,11 @@ fun OrderHistoryScreen(
 
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        text = if (order.fulfillmentType == FulfillmentType.AMBIL_DI_TOKO) "Buka QR" else "Lacak",
+                                        text = when {
+                                            order.status.isFinished -> "Detail"
+                                            order.fulfillmentType == FulfillmentType.AMBIL_DI_TOKO -> "Buka QR"
+                                            else -> "Lacak"
+                                        },
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = AlfaRed

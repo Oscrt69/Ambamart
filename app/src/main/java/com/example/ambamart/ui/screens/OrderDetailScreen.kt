@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import com.example.ambamart.data.model.FulfillmentType
 import com.example.ambamart.data.model.Order
 import com.example.ambamart.data.model.OrderStatus
+import com.example.ambamart.data.model.PaymentMethod
 import com.example.ambamart.ui.components.QrCodeView
 import com.example.ambamart.ui.theme.*
 import java.text.NumberFormat
@@ -83,6 +84,7 @@ fun OrderDetailScreen(
                         OrderStatus.SELESAI -> SuccessGreen
                         OrderStatus.SIAP_DIAMBIL -> AlfaBlue
                         OrderStatus.DALAM_PENGANTARAN -> AlfaYellowDark
+                        OrderStatus.DIBATALKAN -> AlfaRed
                         else -> TextPrimary
                     }
 
@@ -117,8 +119,8 @@ fun OrderDetailScreen(
                 }
             }
 
-            // 1. JIKA AMBIL DI TOKO: TAMPILKAN QR CODE PENGAMBILAN DENGAN DECODER TEKS
-            if (order.fulfillmentType == FulfillmentType.AMBIL_DI_TOKO) {
+            // 1. AMBIL DI TOKO: QR CODE PENGAMBILAN SELAMA PESANAN MENUNGGU DIAMBIL
+            if (order.fulfillmentType == FulfillmentType.AMBIL_DI_TOKO && order.status == OrderStatus.SIAP_DIAMBIL) {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = CleanWhite),
                     shape = RoundedCornerShape(14.dp),
@@ -174,8 +176,8 @@ fun OrderDetailScreen(
                 }
             }
 
-            // 2. JIKA ANTER KE RUMAH: TAMPILKAN LIVE COUNTDOWN 3 MENIT
-            if (order.fulfillmentType == FulfillmentType.ANTER_KE_RUMAH) {
+            // 2. ANTER KE RUMAH: KURIR MASIH DI JALAN SAMPAI TOKO MENGONFIRMASI PESANAN SAMPAI
+            if (order.fulfillmentType == FulfillmentType.ANTER_KE_RUMAH && !order.status.isFinished) {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = CleanWhite),
                     shape = RoundedCornerShape(14.dp),
@@ -187,81 +189,91 @@ fun OrderDetailScreen(
                             .padding(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.DeliveryDining, contentDescription = null, tint = AlfaRed, modifier = Modifier.size(24.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Pengantaran ke Rumah",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
-                                color = TextPrimary
+                        Box(
+                            modifier = Modifier
+                                .size(90.dp)
+                                .clip(CircleShape)
+                                .background(AlfaRedLight)
+                                .border(3.dp, AlfaRed, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.DeliveryDining, contentDescription = null, tint = AlfaRed, modifier = Modifier.size(48.dp))
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "Kurir sedang mengantar pesanan Anda",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = "Alamat: ${order.deliveryAddress ?: "Alamat Utama"}",
+                            fontSize = 12.sp,
+                            color = TextSecondary,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Status berubah menjadi Selesai setelah toko mengonfirmasi pesanan sudah sampai.",
+                            fontSize = 11.sp,
+                            color = TextMuted,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+                }
+            }
+
+            // 3. PESANAN SELESAI ATAU GAGAL
+            if (order.status.isFinished) {
+                val failed = order.status == OrderStatus.DIBATALKAN
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = CleanWhite),
+                    shape = RoundedCornerShape(14.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(90.dp)
+                                .clip(CircleShape)
+                                .background(if (failed) AlfaRedLight else SuccessLight),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (failed) Icons.Default.Cancel else Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = if (failed) AlfaRed else SuccessGreen,
+                                modifier = Modifier.size(54.dp)
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        if (order.deliveryCountdownSeconds > 0) {
-                            val minutes = order.deliveryCountdownSeconds / 60
-                            val seconds = order.deliveryCountdownSeconds % 60
-                            val timeFormatted = String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds)
-
-                            Box(
-                                modifier = Modifier
-                                    .size(110.dp)
-                                    .clip(CircleShape)
-                                    .background(AlfaRedLight)
-                                    .border(3.dp, AlfaRed, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(Icons.Default.Timer, contentDescription = null, tint = AlfaRed, modifier = Modifier.size(26.dp))
-                                    Text(
-                                        text = timeFormatted,
-                                        fontWeight = FontWeight.Black,
-                                        fontSize = 22.sp,
-                                        color = AlfaRed
-                                    )
-                                    Text("tersisa", fontSize = 10.sp, color = TextSecondary)
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Text(
-                                text = "Kurir sedang meluncur mengantar barang Anda...",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                color = TextPrimary
-                            )
-                            Text(
-                                text = "Alamat: ${order.deliveryAddress ?: "Alamat Utama"}",
-                                fontSize = 12.sp,
-                                color = TextSecondary
-                            )
-                        } else {
-                            // Delivered state
-                            Box(
-                                modifier = Modifier
-                                    .size(90.dp)
-                                    .clip(CircleShape)
-                                    .background(SuccessLight),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(54.dp))
-                            }
-
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = "Barang Sudah Sampai di Rumah!",
-                                fontWeight = FontWeight.Black,
-                                fontSize = 16.sp,
-                                color = SuccessGreen
-                            )
-                            Text(
-                                text = "Terima kasih telah berbelanja di Ambamart.",
-                                fontSize = 12.sp,
-                                color = TextSecondary
-                            )
-                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = when {
+                                failed -> "Pesanan Gagal"
+                                order.fulfillmentType == FulfillmentType.AMBIL_DI_TOKO -> "Pesanan Sudah Diambil!"
+                                else -> "Barang Sudah Sampai di Rumah!"
+                            },
+                            fontWeight = FontWeight.Black,
+                            fontSize = 16.sp,
+                            color = if (failed) AlfaRed else SuccessGreen
+                        )
+                        Text(
+                            text = when {
+                                !failed -> "Terima kasih telah berbelanja di Ambamart."
+                                order.paymentMethod == PaymentMethod.FAKE_MONEY -> "Saldo Fake Money sudah dikembalikan dan poin dari pesanan ini dibatalkan."
+                                else -> "Poin dari pesanan ini dibatalkan."
+                            },
+                            fontSize = 12.sp,
+                            color = TextSecondary,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
                     }
                 }
             }
@@ -322,25 +334,27 @@ fun OrderDetailScreen(
                         Text("Rp ${fmt.format(order.totalAmount)}", fontSize = 14.sp, fontWeight = FontWeight.Black, color = AlfaRed)
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    if (order.status != OrderStatus.DIBATALKAN) {
+                        Spacer(modifier = Modifier.height(8.dp))
 
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = AlfaYellowLight,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = AlfaYellowLight,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(Icons.Default.Stars, contentDescription = null, tint = AlfaYellowDark, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "+${order.pointsEarned} Poin Ambamart telah ditambahkan ke akunmu!",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = AlfaYellowDark
-                            )
+                            Row(
+                                modifier = Modifier.padding(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.Stars, contentDescription = null, tint = AlfaYellowDark, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "+${order.pointsEarned} Poin Ambamart telah ditambahkan ke akunmu!",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = AlfaYellowDark
+                                )
+                            }
                         }
                     }
                 }

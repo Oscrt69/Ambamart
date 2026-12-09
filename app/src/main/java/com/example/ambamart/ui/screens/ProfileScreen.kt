@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ambamart.data.model.MemberTier
 import com.example.ambamart.data.model.MemberType
+import com.example.ambamart.data.model.Store
 import com.example.ambamart.data.model.User
 import com.example.ambamart.data.model.UserRole
 import com.example.ambamart.data.model.getMemberTier
@@ -51,12 +52,9 @@ import java.util.Locale
 @Composable
 fun ProfileScreen(
     user: User?,
+    ownedStore: Store?,
     onLoginClick: () -> Unit,
     onLogoutClick: () -> Unit,
-    onRegisterOwnerClick: () -> Unit,
-    onOpenOwnerDashboard: () -> Unit,
-    onOpenAdminPanel: () -> Unit,
-    onOpenTokopayConfig: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -260,7 +258,20 @@ fun ProfileScreen(
 
                                 Spacer(modifier = Modifier.height(4.dp))
 
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (user.role != UserRole.MEMBER) {
+                                    Surface(
+                                        shape = RoundedCornerShape(4.dp),
+                                        color = AlfaBlueLight
+                                    ) {
+                                        Text(
+                                            text = if (user.role == UserRole.ADMIN) "Admin Ambamart" else "Pemilik Toko",
+                                            color = AlfaBlue,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 10.sp,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                } else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Surface(
                                         shape = RoundedCornerShape(4.dp),
                                         color = tierColor.copy(alpha = 0.15f)
@@ -337,8 +348,8 @@ fun ProfileScreen(
                 }
             }
 
-            // MEMBER UJI COBA CONFIGURATION SECTION
-            if (user != null) {
+            // MEMBER UJI COBA CONFIGURATION SECTION (buyers only)
+            if (user?.role == UserRole.MEMBER) {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = CleanWhite),
                     shape = RoundedCornerShape(14.dp)
@@ -456,89 +467,65 @@ fun ProfileScreen(
                 }
             }
 
-            // ROLE & STORE OWNER ACTION MENU
-            Card(
-                colors = CardDefaults.cardColors(containerColor = CleanWhite),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text("Menu Khusus & Navigasi Role", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TextPrimary)
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // 1. Daftar Jadi Owner Toko (If Member)
-                    if (user?.role == UserRole.MEMBER) {
-                        ProfileMenuItem(
-                            icon = Icons.Default.Storefront,
-                            iconColor = AlfaRed,
-                            title = "Daftar Jadi Pemilik Toko (Owner)",
-                            subtitle = "Kirim foto KTP & data gerai untuk diverifikasi Admin",
-                            onClick = onRegisterOwnerClick
-                        )
-                        Divider(color = DividerGray, modifier = Modifier.padding(vertical = 4.dp))
-                    }
-
-                    // 2. Dashboard Pemilik Toko (If Owner)
-                    if (user?.role == UserRole.STORE_OWNER) {
-                        ProfileMenuItem(
-                            icon = Icons.Default.Inventory,
-                            iconColor = AlfaBlue,
-                            title = "Dashboard Pemilik Toko",
-                            subtitle = "Kelola produk gerai dan pantau data penghasilan",
-                            onClick = onOpenOwnerDashboard
-                        )
-                        Divider(color = DividerGray, modifier = Modifier.padding(vertical = 4.dp))
-                    }
-
-                    // 3. Panel Admin (If Admin)
-                    if (user?.role == UserRole.ADMIN) {
-                        ProfileMenuItem(
-                            icon = Icons.Default.AdminPanelSettings,
-                            iconColor = AlfaYellowDark,
-                            title = "Panel Admin Ambamart",
-                            subtitle = "Verifikasi calon owner toko & kelola sistem",
-                            onClick = onOpenAdminPanel
-                        )
-                        Divider(color = DividerGray, modifier = Modifier.padding(vertical = 4.dp))
-                    }
-
-                    // 4. Kredensial API Tokopay
-                    ProfileMenuItem(
-                        icon = Icons.Default.VpnKey,
-                        iconColor = SuccessGreen,
-                        title = "Konfigurasi QRIS Tokopay",
-                        subtitle = "Pengaturan Merchant ID, API Key, dan Secret Key",
-                        onClick = onOpenTokopayConfig
-                    )
-
-                    Divider(color = DividerGray, modifier = Modifier.padding(vertical = 4.dp))
-
-                    // Info Ganti Role via Logout & Login
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = AlfaYellowLight,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(10.dp)) {
+            // TOKO YANG DIKELOLA (owner)
+            if (user?.role == UserRole.STORE_OWNER) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = CleanWhite),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("Toko yang Dikelola", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TextPrimary)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        if (ownedStore == null) {
+                            Text("Akun ini belum terhubung ke toko. Hubungi Admin.", fontSize = 12.sp, color = TextSecondary)
+                        } else {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Info, contentDescription = null, tint = AlfaYellowDark, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "Ingin Beralih Role?",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp,
-                                    color = AlfaYellowDark
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(AlfaRedLight),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.Store, contentDescription = null, tint = AlfaRed, modifier = Modifier.size(22.dp))
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Text(ownedStore.name, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TextPrimary)
+                                    Text(ownedStore.address, fontSize = 11.sp, color = TextSecondary)
+                                    Text("Buka: ${ownedStore.openingHours} • Telp: ${ownedStore.phone}", fontSize = 10.sp, color = TextMuted)
+                                }
                             }
-                            Spacer(modifier = Modifier.height(4.dp))
+                        }
+                    }
+                }
+            }
+
+            // Info Ganti Role via Logout & Login
+            if (user != null) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = AlfaYellowLight,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Info, contentDescription = null, tint = AlfaYellowDark, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Untuk beralih peran (Admin, Pemilik Toko, atau Member), silakan tekan tombol 'Keluar (Logout)' di bawah, lalu masuk kembali dengan akun yang bersangkutan.",
-                                fontSize = 11.sp,
-                                color = TextPrimary,
-                                lineHeight = 16.sp
+                                text = "Ingin Beralih Role?",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                color = AlfaYellowDark
                             )
                         }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Setiap akun hanya membuka fitur perannya (Pembeli, Pemilik Toko, atau Admin). Untuk beralih, tekan 'Keluar (Logout)' lalu masuk dengan akun peran lain.",
+                            fontSize = 11.sp,
+                            color = TextPrimary,
+                            lineHeight = 16.sp
+                        )
                     }
                 }
             }
@@ -646,38 +633,3 @@ fun ProfileScreen(
         )
     }
 }
-
-@Composable
-fun ProfileMenuItem(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    iconColor: Color,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(iconColor.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(20.dp))
-        }
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TextPrimary)
-            Text(subtitle, fontSize = 11.sp, color = TextSecondary)
-        }
-        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = TextMuted, modifier = Modifier.size(20.dp))
-    }
-}
-
-
