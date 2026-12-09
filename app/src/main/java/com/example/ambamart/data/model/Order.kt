@@ -8,7 +8,6 @@ enum class FulfillmentType(val title: String) {
 enum class PaymentMethod(val title: String) {
     QRIS_TOKOPAY("QRIS Tokopay"),
     FAKE_MONEY("Fake Money (Uji Coba)"),
-    NFC_TAP_EMONEY("NFC Tap E-Money (Kasir Fisik)"),
     SKIP_PAYMENT("Skip Pembayaran (Instan)")
 }
 

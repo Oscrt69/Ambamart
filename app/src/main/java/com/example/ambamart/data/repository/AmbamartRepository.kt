@@ -87,49 +87,6 @@ object AmbamartRepository {
     }
 
     // ----------------------------------------------------
-    // E-MONEY & NFC
-    // ----------------------------------------------------
-    private val defaultEMoney = EMoneyCard(
-        id = "card_bca_flazz_01",
-        cardType = EMoneyType.BCA_FLAZZ,
-        cardNumber = "6019 8820 4912 1982",
-        balance = 175_000L,
-        holderName = "Member Ambamart"
-    )
-
-    private val _activeEMoneyCard = MutableStateFlow<EMoneyCard?>(defaultEMoney)
-    val activeEMoneyCard: StateFlow<EMoneyCard?> = _activeEMoneyCard.asStateFlow()
-
-    fun setActiveEMoneyCard(card: EMoneyCard) {
-        _activeEMoneyCard.value = card
-    }
-
-    fun topUpEMoney(amount: Long): Result<Long> {
-        val currentCard = _activeEMoneyCard.value ?: return Result.failure(Exception("Kartu E-Money tidak terdeteksi. Silakan tempelkan kartu pada sensor NFC."))
-        val currentUser = _currentUser.value ?: return Result.failure(Exception("Harap login terlebih dahulu."))
-
-        if (currentUser.fakeMoneyBalance < amount) {
-            return Result.failure(Exception("Saldo Fake Money tidak cukup (Rp ${currentUser.fakeMoneyBalance}) untuk Top-up Rp $amount"))
-        }
-
-        // Deduct user fake money and add to e-money card balance
-        _users.update { list ->
-            list.map { u ->
-                if (u.id == currentUser.id) {
-                    u.copy(fakeMoneyBalance = u.fakeMoneyBalance - amount)
-                } else u
-            }.toMutableList()
-        }
-        _currentUser.update { u -> u?.copy(fakeMoneyBalance = (u.fakeMoneyBalance - amount).coerceAtLeast(0L)) }
-
-        val newBalance = currentCard.balance + amount
-        val updatedCard = currentCard.copy(balance = newBalance)
-        _activeEMoneyCard.value = updatedCard
-
-        return Result.success(newBalance)
-    }
-
-    // ----------------------------------------------------
     // USERS & CURRENT SESSION
     // Default: Guest (Belum ada akun owner toko sebelum daftar & di-ACC)
     // ----------------------------------------------------
@@ -473,20 +430,6 @@ object AmbamartRepository {
             }
             // Deduct fake money
             _currentUser.update { it?.copy(fakeMoneyBalance = it.fakeMoneyBalance - totalAmount) }
-        }
-
-        // Check NFC Tap E-Money Balance if chosen
-        if (paymentMethod == PaymentMethod.NFC_TAP_EMONEY) {
-            val emoney = _activeEMoneyCard.value
-            if (emoney == null) {
-                return Result.failure(Exception("Kartu E-Money/Flazz belum terdeteksi. Harap tempelkan kartu pada sensor NFC."))
-            }
-            if (emoney.balance < totalAmount) {
-                return Result.failure(Exception("Saldo Kartu ${emoney.cardType.displayName} (${emoney.cardNumber}) tidak mencukupi (Rp ${emoney.balance}). Silakan top-up terlebih dahulu."))
-            }
-            // Deduct E-money card balance
-            val updatedBalance = emoney.balance - totalAmount
-            _activeEMoneyCard.value = emoney.copy(balance = updatedBalance)
         }
 
         // Poin: 10% dari harga bayar (tanpa koma)

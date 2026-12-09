@@ -1,5 +1,10 @@
 package com.example.ambamart.ui.components
 
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -32,11 +37,37 @@ fun AmbamartTopBar(
     onCartClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val speechRecognizerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spokenText = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!spokenText.isNullOrBlank()) {
+                onSearchChange(spokenText)
+            }
+        }
+    }
+
+    fun startVoiceSearch() {
+        try {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Katakan nama produk yang ingin dicari...")
+            }
+            speechRecognizerLauncher.launch(intent)
+        } catch (_: Exception) {
+            // Fallback simulation for emulator / devices without speech recognizer
+            val dummyQueries = listOf("Air mineral", "Frozen nugget", "Susu kental manis", "Smartphone", "Laptop")
+            onSearchChange(dummyQueries.random())
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .background(AlfaRed)
-            .statusBarsPadding() // Mencegah tertutup status bar HP
+            .statusBarsPadding()
     ) {
         // Top row: Store selector
         Row(
@@ -106,13 +137,13 @@ fun AmbamartTopBar(
 
             Spacer(modifier = Modifier.width(10.dp))
 
-            // Search Bar (Menggunakan OutlinedTextField agar kerangka & tulisan terlihat jelas)
+            // Search Bar with Voice Search (Mic Icon)
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchChange,
                 placeholder = {
                     Text(
-                        text = "Cari susu, mi instan, roti...",
+                        text = "Cari produk atau ucapkan...",
                         fontSize = 11.sp,
                         color = TextMuted
                     )
@@ -126,17 +157,36 @@ fun AmbamartTopBar(
                     )
                 },
                 trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.padding(end = 4.dp)
+                    ) {
+                        // Mic Button for Voice Search
                         IconButton(
-                            onClick = { onSearchChange("") },
-                            modifier = Modifier.size(20.dp)
+                            onClick = { startVoiceSearch() },
+                            modifier = Modifier.size(28.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Clear,
-                                contentDescription = "Hapus",
-                                tint = TextMuted,
-                                modifier = Modifier.size(14.dp)
+                                imageVector = Icons.Default.Mic,
+                                contentDescription = "Cari Suara",
+                                tint = AlfaRed,
+                                modifier = Modifier.size(16.dp)
                             )
+                        }
+
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(
+                                onClick = { onSearchChange("") },
+                                modifier = Modifier.size(24.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Clear,
+                                    contentDescription = "Hapus",
+                                    tint = TextMuted,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
                         }
                     }
                 },

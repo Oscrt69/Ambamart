@@ -24,10 +24,10 @@ import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import com.example.ambamart.data.model.*
 import com.example.ambamart.data.repository.AmbamartRepository
-import com.example.ambamart.ui.components.NfcTapPaymentDialog
 import com.example.ambamart.ui.components.QrCodeView
 import com.example.ambamart.ui.theme.*
 import com.example.ambamart.utils.BiometricHelper
+import com.example.ambamart.utils.VibrationHelper
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -58,10 +58,10 @@ fun CartScreen(
         )
     }
 
+    val context = LocalContext.current
     var isCheckingOut by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var showQrisModal by remember { mutableStateOf(false) }
-    var showNfcPaymentDialog by remember { mutableStateOf(false) }
     var pendingOrderAmount by remember { mutableStateOf(0L) }
 
     // Pricing calculation
@@ -145,8 +145,6 @@ fun CartScreen(
                                 )
                             }
 
-                            val context = LocalContext.current
-
                             fun executeCheckout() {
                                 if (selectedPaymentMethod == PaymentMethod.QRIS_TOKOPAY) {
                                     pendingOrderAmount = totalAmount
@@ -159,6 +157,7 @@ fun CartScreen(
                                         paymentMethod = selectedPaymentMethod
                                     )
                                     if (res.isSuccess) {
+                                        VibrationHelper.vibrateSuccess(context)
                                         onCheckoutSuccess(res.getOrThrow())
                                     } else {
                                         errorMessage = res.exceptionOrNull()?.message ?: "Gagal checkout."
@@ -168,25 +167,21 @@ fun CartScreen(
 
                             Button(
                                 onClick = {
-                                    if (selectedPaymentMethod == PaymentMethod.NFC_TAP_EMONEY) {
-                                        showNfcPaymentDialog = true
+                                    val activity = context as? FragmentActivity
+                                    if (activity != null && BiometricHelper.isBiometricAvailable(context)) {
+                                        BiometricHelper.showBiometricPrompt(
+                                            activity = activity,
+                                            title = "Konfirmasi Pembayaran Biometrik",
+                                            subtitle = "Tempelkan sidik jari untuk mengonfirmasi pembayaran Rp ${fmt.format(totalAmount)}",
+                                            onSuccess = {
+                                                executeCheckout()
+                                            },
+                                            onError = { err ->
+                                                errorMessage = "Autentikasi biometrik: $err"
+                                            }
+                                        )
                                     } else {
-                                        val activity = context as? FragmentActivity
-                                        if (activity != null && BiometricHelper.isBiometricAvailable(context)) {
-                                            BiometricHelper.showBiometricPrompt(
-                                                activity = activity,
-                                                title = "Konfirmasi Pembayaran Biometrik",
-                                                subtitle = "Tempelkan sidik jari untuk mengonfirmasi pembayaran Rp ${fmt.format(totalAmount)}",
-                                                onSuccess = {
-                                                    executeCheckout()
-                                                },
-                                                onError = { err ->
-                                                    errorMessage = "Autentikasi biometrik: $err"
-                                                }
-                                            )
-                                        } else {
-                                            executeCheckout()
-                                        }
+                                        executeCheckout()
                                     }
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = AlfaRed),
@@ -576,44 +571,6 @@ fun CartScreen(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            // NFC Tap E-Money Option
-                            val activeEMoney by AmbamartRepository.activeEMoneyCard.collectAsState()
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .border(
-                                        width = if (selectedPaymentMethod == PaymentMethod.NFC_TAP_EMONEY) 2.dp else 1.dp,
-                                        color = if (selectedPaymentMethod == PaymentMethod.NFC_TAP_EMONEY) AlfaRed else BorderGray,
-                                        shape = RoundedCornerShape(8.dp)
-                                    )
-                                    .clickable { selectedPaymentMethod = PaymentMethod.NFC_TAP_EMONEY }
-                                    .padding(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                    selected = selectedPaymentMethod == PaymentMethod.NFC_TAP_EMONEY,
-                                    onClick = { selectedPaymentMethod = PaymentMethod.NFC_TAP_EMONEY },
-                                    colors = RadioButtonDefaults.colors(selectedColor = AlfaRed)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Column {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.Nfc, contentDescription = null, modifier = Modifier.size(14.dp), tint = AlfaRed)
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("NFC Tap E-Money / Flazz (Kasir Fisik)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                    }
-                                    Text(
-                                        text = if (activeEMoney != null) "${activeEMoney!!.cardType.displayName} • Saldo: Rp ${fmt.format(activeEMoney!!.balance)}" else "Belum ada kartu e-money terhubung",
-                                        fontSize = 10.sp,
-                                        color = if (activeEMoney != null) SuccessGreen else AlfaRed,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-
                             // 2. Fake Money (For Member Uji Coba)
                             if (user?.memberType == MemberType.UJI_COBA) {
                                 Spacer(modifier = Modifier.height(8.dp))
@@ -764,27 +721,6 @@ fun CartScreen(
         }
     }
 
-    // NFC TAP PAYMENT DIALOG
-    if (showNfcPaymentDialog) {
-        NfcTapPaymentDialog(
-            amount = totalAmount,
-            onSuccess = {
-                showNfcPaymentDialog = false
-                val res = AmbamartRepository.checkout(
-                    fulfillmentType = fulfillmentType,
-                    deliveryAddress = if (fulfillmentType == FulfillmentType.ANTER_KE_RUMAH) deliveryAddress else null,
-                    paymentMethod = PaymentMethod.NFC_TAP_EMONEY
-                )
-                if (res.isSuccess) {
-                    onCheckoutSuccess(res.getOrThrow())
-                } else {
-                    errorMessage = res.exceptionOrNull()?.message ?: "Gagal checkout."
-                }
-            },
-            onDismiss = { showNfcPaymentDialog = false }
-        )
-    }
-
     // QRIS TOKOPAY MODAL / DIALOG
     if (showQrisModal) {
         val qrisPayload = "${tokopayConfig.qrCodePayloadPrefix}.${tokopayConfig.merchantId}.AMOUNT.$pendingOrderAmount"
@@ -844,6 +780,7 @@ fun CartScreen(
                             paymentMethod = PaymentMethod.QRIS_TOKOPAY
                         )
                         if (res.isSuccess) {
+                            VibrationHelper.vibrateSuccess(context)
                             onCheckoutSuccess(res.getOrThrow())
                         } else {
                             errorMessage = res.exceptionOrNull()?.message ?: "Gagal checkout."

@@ -411,49 +411,6 @@ fun ProfileScreen(
 
                             Spacer(modifier = Modifier.height(10.dp))
 
-                            // E-MONEY & NFC TOP-UP CARD
-                            var showEMoneyDialog by remember { mutableStateOf(false) }
-                            val activeEMoney by AmbamartRepository.activeEMoneyCard.collectAsState()
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(AlfaBlueLight)
-                                    .padding(12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Nfc, contentDescription = null, tint = AlfaBlue)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Column {
-                                        Text("E-Money & NFC (Flazz/e-Money)", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                                        Text(
-                                            text = if (activeEMoney != null) "${activeEMoney!!.cardType.displayName} • Rp ${fmt.format(activeEMoney!!.balance)}" else "Belum ada kartu",
-                                            fontSize = 11.sp,
-                                            color = TextSecondary
-                                        )
-                                    }
-                                }
-
-                                Button(
-                                    onClick = { showEMoneyDialog = true },
-                                    colors = ButtonDefaults.buttonColors(containerColor = AlfaBlue),
-                                    shape = RoundedCornerShape(6.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    modifier = Modifier.height(34.dp)
-                                ) {
-                                    Text("Cek & Top-Up", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-
-                            if (showEMoneyDialog) {
-                                EMoneyTopUpDialog(onDismiss = { showEMoneyDialog = false })
-                            }
-
-                            Spacer(modifier = Modifier.height(10.dp))
-
                             // Simulasi Poin Demo Button
                             Text("Simulasi Poin Demo (Uji Naik Tier):", fontSize = 11.sp, color = TextSecondary)
                             Spacer(modifier = Modifier.height(4.dp))
