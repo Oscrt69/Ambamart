@@ -39,31 +39,26 @@ Aplikasi mobile Android berbasis **Android Studio**, **Kotlin**, dan **Jetpack C
 
 ---
 
-## ⚙️ Penjelasan Logika yang Berjalan pada Projek
+## ⚙️ Penjelasan Detail Logika Program (Core Business Logic)
 
-### 1. Arsitektur Repository & Reactive State Management (`AmbamartRepository.kt`)
-* **Pola In-Memory Reactive State**: Projek ini menggunakan *Singleton Repository* (`AmbamartRepository`) yang mengelola seluruh data aplikasi menggunakan **Kotlin `StateFlow`**.
-* **Cara Kerja**:
-  * Seluruh data (pengguna aktif, daftar produk, cabang toko, keranjang belanja, riwayat pesanan, dan konfigurasi) disimpan dan diproses secara lokal dalam memori (*offline-first*).
-  * Setiap kali ada perubahan data (misal: kuantitas keranjang bertambah, saldo fake money berkurang, atau pesanan baru dibuat), *StateFlow* memancarkan pembaruan secara instan (*reactive*), sehingga seluruh UI ter-render ulang secara *real-time* tanpa latensi jaringan.
-  * Sangat andal untuk demo kuliah karena selalu bersih, cepat, dan tidak bergantung pada server eksternal.
+### 1. Logika Pendaftaran & Login Member (`AuthDialog.kt`)
+* **Pendaftaran (*Register*)**: Pengguna memasukkan *username*, *password*, email, telepon, dan foto profil opsional (via kamera). Sistem secara otomatis mendaftarkan akun baru dengan *role* `MEMBER`, tipe `UJI_COBA`, saldo awal *Fake Money* Rp 750.000, serta 20 poin awal.
+* **Login & Biometrik**: Pengguna dapat masuk menggunakan *username* & *password* manual, atau menggunakan **Login Biometrik** (`BiometricHelper`) untuk verifikasi sidik jari/wajah secara instan.
 
-### 2. Sistem 4 Role Pengguna
-* **Guest (Tamu)**: Dapat menjelajahi katalog, mencari produk, melihat promo, dan memilih gerai toko. Tombol beli/keranjang akan otomatis memicu modal login/registrasi.
-* **Member (Pelanggan)**: 
-  * *Member Uji Coba*: Mendapatkan saldo *Fake Money* yang bisa diatur bebas dan opsi *Skip Pembayaran* untuk pengujian cepat.
-  * *Member Biasa*: Pembayaran menggunakan QRIS Tokopay.
-  * *Sistem Tier & Cashback*: Bronze (diskon 5% F&B), Silver (8%), Gold (10% F&B + Elektronik), dan Diamond (10% semua produk tanpa terkecuali), serta cashback **10% poin dari total bayar**.
-* **Owner Toko (Pemilik Gerai)**: Mengelola manajemen produk (tambah, ubah harga/stok, hapus) khusus untuk gerai tempatnya terdaftar.
-* **Admin Aplikasi**: Meninjau pendaftaran calon owner (verifikasi foto KTP), mengatur kredensial API Tokopay, dan memonitor seluruh gerai.
+### 2. Logika Owner Toko / Pemilik Gerai (`StoreOwnerRegisterScreen.kt` & `OwnerDashboardScreen.kt`)
+* **Pendaftaran Owner**: Calon pemilik gerai mengisi formulir (Nama Gerai, Alamat, NIK, dan **Foto KTP** via kamera) yang dikirim ke sistem dengan status awal *Pending*.
+* **Dashboard & Manajemen Produk (CRUD)**: Setelah disetujui (ACC) oleh Admin, *role* pengguna otomatis berubah menjadi `STORE_OWNER` dan terikat pada `associatedStoreId` gerainya. Owner dapat menambah produk baru (dengan foto kamera atau emoji), mengubah harga/stok, menghapus produk, serta memantau omset pendapatan gerai.
 
-### 3. Logika Alur Pembelian & Pemenuhan Pesanan (`CartScreen.kt` & `OrderDetailScreen.kt`)
-* **Metode Fulfillment**:
-  * *Ambil di Toko*: Menghasilkan kode QR pengambilan pesanan (*Pickup QR*) dengan rincian teks lengkap untuk kasir.
-  * *Anter ke Rumah*: Menjalankan coroutine *Live Timer Countdown* selama **3 menit** (`03:00` hingga `00:00`) untuk simulasi pengantaran kurir.
-* **Konfirmasi & Eksekusi Pembayaran**:
-  * Pengguna memilih metode pembayaran (QRIS Tokopay, Fake Money, atau Skip Pembayaran).
-  * Setelah pembayaran disetujui, sistem memicu **Sensor Getar (`VibrationHelper.vibrateSuccess`)**, mencatat riwayat pesanan, dan mengosongkan keranjang.
+### 3. Logika Admin Aplikasi (`AdminDashboardScreen.kt`)
+* **Verifikasi Calon Owner**: Admin meninjau permohonan toko berstatus *Pending* beserta foto KTP. Saat Admin menekan **Setuju (ACC)** (`approveStoreOwnerApplication`), sistem secara otomatis membuat cabang toko baru (`Store`) dengan koordinat GPS, menaikkan *role* pengguna menjadi `STORE_OWNER`, dan menautkannya ke gerai tersebut.
+* **Pengaturan Tokopay & Tier Diskon**: Admin dapat mengubah kredensial API Tokopay (*Merchant ID*, *API Key*, *Secret Key*) serta mengatur persentase diskon untuk tiap tingkatan member (*Bronze, Silver, Gold, Diamond*).
+
+### 4. Logika Penyelesaian Pembayaran & Checkout (`CartScreen.kt` & `VibrationHelper.kt`)
+* **Kalkulasi Diskon & Poin**: Total harga belanjaan otomatis dipotong berdasarkan diskon kategori produk dan *tier* member saat ini (*Bronze 5%*, *Silver 8%*, *Gold 10%*, *Diamond 10%*). Setiap pembayaran sukses memberikan cashback **10% poin dari total bayar** (dibulatkan tanpa desimal).
+* **Eksekusi Pembayaran & Sensor Getar**:
+  * Pengguna memilih metode pembayaran (*Fake Money*, *QRIS*, atau *Skip Pembayaran*).
+  * Saat pembayaran divalidasi dan berhasil diselesaikan di `AmbamartRepository.checkout`, sistem otomatis **memicu Sensor Getar (*Haptic Feedback*)** melalui `VibrationHelper.vibrateSuccess(context)`.
+  * Stok produk gerai dikurangi, keranjang dikosongkan, dan pengguna diarahkan ke layar *OrderDetailScreen* (memunculkan *Pickup QR* untuk ambil di toko atau *Live Timer 3 menit* untuk kurir antar rumah).
 
 ---
 
