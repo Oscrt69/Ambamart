@@ -27,7 +27,7 @@ object AmbamartRepository {
     private val defaultStores = listOf(
         Store(
             id = "store_sudirman",
-            name = "Ambamart Sudirman",
+            name = "Ambamart Rusdi",
             address = "Jl. Jend. Sudirman No. 45, Jakarta Pusat",
             phone = "021-5550101",
             rating = 4.9,
@@ -38,7 +38,7 @@ object AmbamartRepository {
         ),
         Store(
             id = "store_diponegoro",
-            name = "Ambamart Diponegoro",
+            name = "Ambamart Nasir",
             address = "Jl. Diponegoro No. 12, Jakarta Pusat",
             phone = "021-5550102",
             rating = 4.8,
@@ -49,7 +49,7 @@ object AmbamartRepository {
         ),
         Store(
             id = "store_merdeka",
-            name = "Ambamart Medan Merdeka",
+            name = "Ambamart Rizman",
             address = "Jl. Medan Merdeka Barat No. 8, Jakarta Pusat",
             phone = "021-5550103",
             rating = 4.7,
@@ -73,38 +73,55 @@ object AmbamartRepository {
         _selectedStore.value = store
     }
 
+    // True when some stores fell back to fixed offsets: shown as a notice, and the next GPS update retries the lookup
+    private val _storesUseFallback = MutableStateFlow(false)
+    val storesUseFallback: StateFlow<Boolean> = _storesUseFallback.asStateFlow()
+
     fun updateStoreDistances(userLat: Double, userLng: Double) {
         _userLocation.value = Pair(userLat, userLng)
 
-        _stores.update { currentStores ->
-            // Check if default stores are too far (user is testing outside Jakarta)
-            val isFarAway = currentStores.none { s ->
-                LocationHelper.calculateDistanceKm(userLat, userLng, s.latitude, s.longitude) < 30.0
+        // Check if default stores are too far (user is testing outside Jakarta)
+        val isFarAway = _stores.value.none { s ->
+            LocationHelper.calculateDistanceKm(userLat, userLng, s.latitude, s.longitude) < 30.0
+        }
+        if (!isFarAway && !_storesUseFallback.value) {
+            refreshStoreDistances(userLat, userLng)
+            return
+        }
+
+        scope.launch(Dispatchers.IO) {
+            // Place stores near real Indomaret; fall back to fixed offsets if none found/offline
+            val minimarkets = LocationHelper.fetchNearbyMinimarkets(userLat, userLng)
+            var usedFallback = false
+            _stores.update { currentStores ->
+                currentStores.mapIndexed { index, s ->
+                    if (!s.id.startsWith("store_")) return@mapIndexed s
+                    val poi = minimarkets.getOrNull(index)
+                    if (poi != null) {
+                        s.copy(
+                            latitude = poi.second + 0.0005,
+                            longitude = poi.third + 0.0003,
+                            address = "Dekat ${poi.first}"
+                        )
+                    } else {
+                        usedFallback = true
+                        s.copy(
+                            address = "Sekitar lokasi Anda",
+                            latitude = userLat + when (index % 3) { 0 -> -0.004; 1 -> 0.006; else -> 0.012 },
+                            longitude = userLng + when (index % 3) { 0 -> -0.003; 1 -> 0.007; else -> -0.008 }
+                        )
+                    }
+                }
             }
+            _storesUseFallback.value = usedFallback
+            refreshStoreDistances(userLat, userLng)
+        }
+    }
 
-            currentStores.mapIndexed { index, s ->
-                val targetLat = if (isFarAway && s.id.startsWith("store_")) {
-                    when (index % 3) {
-                        0 -> userLat - 0.004
-                        1 -> userLat + 0.006
-                        else -> userLat + 0.012
-                    }
-                } else s.latitude
-
-                val targetLng = if (isFarAway && s.id.startsWith("store_")) {
-                    when (index % 3) {
-                        0 -> userLng - 0.003
-                        1 -> userLng + 0.007
-                        else -> userLng - 0.008
-                    }
-                } else s.longitude
-
-                val dist = LocationHelper.calculateDistanceKm(userLat, userLng, targetLat, targetLng)
-                s.copy(
-                    latitude = targetLat,
-                    longitude = targetLng,
-                    distanceKm = dist
-                )
+    private fun refreshStoreDistances(userLat: Double, userLng: Double) {
+        _stores.update { currentStores ->
+            currentStores.map { s ->
+                s.copy(distanceKm = LocationHelper.calculateDistanceKm(userLat, userLng, s.latitude, s.longitude))
             }.sortedBy { it.distanceKm }
         }
 

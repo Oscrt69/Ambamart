@@ -52,10 +52,20 @@ fun InAppStoreMapView(
     var activeStore by remember { mutableStateOf(selectedStore ?: stores.firstOrNull()) }
     var mapViewRef by remember { mutableStateOf<MapView?>(null) }
 
+    // Keep the card in sync after GPS relocates stores / recalculates distances
+    LaunchedEffect(stores) {
+        activeStore = stores.find { it.id == activeStore?.id } ?: activeStore
+    }
+
     val userGeoPoint = remember(userLocation, stores) {
         val lat = userLocation?.first ?: (stores.firstOrNull()?.latitude ?: -6.2088)
         val lng = userLocation?.second ?: (stores.firstOrNull()?.longitude ?: 106.8456)
         GeoPoint(lat, lng)
+    }
+
+    // GPS fix / relocated stores usually arrive after the map is created, so follow them
+    LaunchedEffect(userGeoPoint, mapViewRef) {
+        mapViewRef?.controller?.animateTo(userGeoPoint)
     }
 
     DisposableEffect(Unit) {

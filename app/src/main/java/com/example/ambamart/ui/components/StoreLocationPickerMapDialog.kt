@@ -48,9 +48,9 @@ fun StoreLocationPickerMapDialog(
     var mapViewRef by remember { mutableStateOf<MapView?>(null) }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        if (isGranted) {
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        if (grants.values.any { it }) {
             isLocating = true
             LocationHelper.getCurrentLocation(
                 context = context,
@@ -90,7 +90,7 @@ fun StoreLocationPickerMapDialog(
             )
         } else {
             isLocating = false
-            locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+            locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         }
     }
 

@@ -97,9 +97,9 @@ fun StoreOwnerRegisterScreen(
 
     // Location permission launcher
     val locationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        if (isGranted) {
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        if (grants.values.any { it }) {
             LocationHelper.getCurrentLocation(
                 context = context,
                 onSuccess = { lat, lng ->
@@ -575,7 +575,7 @@ fun StoreOwnerRegisterScreen(
                                             }
                                         )
                                     } else {
-                                        locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                                        locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                                     }
                                 },
                                 modifier = Modifier.weight(1f),
