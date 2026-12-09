@@ -141,6 +141,8 @@ data class StoreOwnerApplication(
     val storeName: String,
     val storeAddress: String,
     val storePhone: String,
+    val latitude: Double = -6.2088,
+    val longitude: Double = 106.8456,
     val ktpPhotoBitmap: Bitmap? = null,
     val submissionDate: String,
     val status: ApplicationStatus = ApplicationStatus.PENDING,

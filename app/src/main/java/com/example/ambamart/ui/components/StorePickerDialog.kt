@@ -41,23 +41,29 @@ fun StorePickerDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val userLocation by AmbamartRepository.userLocation.collectAsState()
     var isLocating by remember { mutableStateOf(false) }
     var viewMode by remember { mutableStateOf(0) } // 0: List, 1: In-App Map
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
-    ) { _ ->
-        isLocating = true
-        LocationHelper.getCurrentLocation(
-            context = context,
-            onSuccess = { lat, lng ->
-                AmbamartRepository.updateStoreDistances(lat, lng)
-                isLocating = false
-            },
-            onError = {
-                isLocating = false
-            }
-        )
+    ) { isGranted ->
+        if (isGranted) {
+            isLocating = true
+            LocationHelper.getCurrentLocation(
+                context = context,
+                onSuccess = { lat, lng ->
+                    AmbamartRepository.updateStoreDistances(lat, lng)
+                    isLocating = false
+                },
+                onError = { msg ->
+                    isLocating = false
+                    android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+                }
+            )
+        } else {
+            android.widget.Toast.makeText(context, "Izin lokasi diperlukan untuk mencari gerai terdekat", android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
 
     fun triggerGpsLocation() {
@@ -69,12 +75,20 @@ fun StorePickerDialog(
                     AmbamartRepository.updateStoreDistances(lat, lng)
                     isLocating = false
                 },
-                onError = {
+                onError = { msg ->
                     isLocating = false
+                    android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
                 }
             )
         } else {
+            isLocating = false
             locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (userLocation == null && LocationHelper.hasLocationPermission(context)) {
+            triggerGpsLocation()
         }
     }
 
@@ -121,27 +135,39 @@ fun StorePickerDialog(
                             selected = viewMode == 0,
                             onClick = { viewMode = 0 },
                             shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                            icon = {},
                             colors = SegmentedButtonDefaults.colors(
                                 activeContainerColor = AlfaRed,
                                 activeContentColor = CleanWhite
                             )
                         ) {
-                            Icon(Icons.Default.List, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Spacer(modifier = Modifier.width(2.dp))
-                            Text("List", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(Icons.Default.List, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text("List", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                         SegmentedButton(
                             selected = viewMode == 1,
                             onClick = { viewMode = 1 },
                             shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                            icon = {},
                             colors = SegmentedButtonDefaults.colors(
                                 activeContainerColor = AlfaRed,
                                 activeContentColor = CleanWhite
                             )
                         ) {
-                            Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Spacer(modifier = Modifier.width(2.dp))
-                            Text("Maps", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text("Maps", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
@@ -177,6 +203,7 @@ fun StorePickerDialog(
                         InAppStoreMapView(
                             stores = stores,
                             selectedStore = selectedStore,
+                            userLocation = userLocation,
                             onStoreSelected = { s ->
                                 onStoreSelected(s)
                                 onDismiss()

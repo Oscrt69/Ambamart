@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.location.Location
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
 import kotlin.math.*
 
 object LocationHelper {
@@ -33,24 +34,48 @@ object LocationHelper {
     ) {
         try {
             if (!hasLocationPermission(context)) {
-                onSuccess(-6.2088, 106.8456)
+                onError("Izin lokasi belum diberikan. Silakan izinkan akses lokasi.")
                 return
             }
 
             val fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
-            fusedLocationClient.lastLocation
+
+            // Try fresh location fix first with High Accuracy
+            fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
                 .addOnSuccessListener { location: Location? ->
                     if (location != null) {
                         onSuccess(location.latitude, location.longitude)
                     } else {
-                        onSuccess(-6.2088, 106.8456)
+                        // Fallback to lastLocation if getCurrentLocation returns null
+                        fusedLocationClient.lastLocation
+                            .addOnSuccessListener { lastLoc: Location? ->
+                                if (lastLoc != null) {
+                                    onSuccess(lastLoc.latitude, lastLoc.longitude)
+                                } else {
+                                    onError("GPS aktif namun belum dapat mengunci lokasi. Pastikan fitur Lokasi/GPS dinyalakan.")
+                                }
+                            }
+                            .addOnFailureListener {
+                                onError("Gagal mendapatkan lokasi GPS.")
+                            }
                     }
                 }
                 .addOnFailureListener {
-                    onSuccess(-6.2088, 106.8456)
+                    // Fallback to lastLocation on failure
+                    fusedLocationClient.lastLocation
+                        .addOnSuccessListener { lastLoc: Location? ->
+                            if (lastLoc != null) {
+                                onSuccess(lastLoc.latitude, lastLoc.longitude)
+                            } else {
+                                onError("Gagal mendapatkan lokasi GPS.")
+                            }
+                        }
+                        .addOnFailureListener {
+                            onError("Gagal mendapatkan lokasi GPS.")
+                        }
                 }
         } catch (e: Exception) {
-            onSuccess(-6.2088, 106.8456)
+            onError("Terjadi kesalahan sistem lokasi: ${e.message}")
         }
     }
 

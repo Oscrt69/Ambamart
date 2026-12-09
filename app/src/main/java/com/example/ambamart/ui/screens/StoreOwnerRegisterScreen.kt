@@ -5,17 +5,15 @@ import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -26,7 +24,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -38,8 +35,10 @@ import com.example.ambamart.data.model.MemberType
 import com.example.ambamart.data.model.StoreOwnerApplication
 import com.example.ambamart.data.model.User
 import com.example.ambamart.data.repository.AmbamartRepository
+import com.example.ambamart.ui.components.StoreLocationPickerMapDialog
 import com.example.ambamart.ui.theme.*
 import com.example.ambamart.utils.ImageHelper
+import com.example.ambamart.utils.LocationHelper
 import androidx.core.content.ContextCompat
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -57,6 +56,9 @@ fun StoreOwnerRegisterScreen(
     var storeName by remember { mutableStateOf("") }
     var storeAddress by remember { mutableStateOf("") }
     var storePhone by remember { mutableStateOf("") }
+    var storeLatitude by remember { mutableDoubleStateOf(-6.2088) }
+    var storeLongitude by remember { mutableDoubleStateOf(106.8456) }
+    var showMapPicker by remember { mutableStateOf(false) }
     var ktpBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isSubmittedSuccess by remember { mutableStateOf(false) }
@@ -90,6 +92,27 @@ fun StoreOwnerRegisterScreen(
             }
         } else {
             errorMessage = "Izin kamera diperlukan untuk mengambil foto KTP."
+        }
+    }
+
+    // Location permission launcher
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            LocationHelper.getCurrentLocation(
+                context = context,
+                onSuccess = { lat, lng ->
+                    storeLatitude = lat
+                    storeLongitude = lng
+                    Toast.makeText(context, "GPS Berhasil Diambil!", Toast.LENGTH_SHORT).show()
+                },
+                onError = { msg ->
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                }
+            )
+        } else {
+            Toast.makeText(context, "Izin lokasi diperlukan untuk mengambil GPS", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -265,6 +288,8 @@ fun StoreOwnerRegisterScreen(
                                     storeName = existingApp.storeName
                                     storeAddress = existingApp.storeAddress
                                     storePhone = existingApp.storePhone
+                                    storeLatitude = existingApp.latitude
+                                    storeLongitude = existingApp.longitude
                                     ktpBitmap = existingApp.ktpPhotoBitmap
                                     isEditingRejected = true
                                 },
@@ -518,6 +543,85 @@ fun StoreOwnerRegisterScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
 
+                        // MAP PICKER & GPS BUTTONS
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { showMapPicker = true },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = AlfaRedDark),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+                            ) {
+                                Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("📍 Pilih dari Maps", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    if (LocationHelper.hasLocationPermission(context)) {
+                                        LocationHelper.getCurrentLocation(
+                                            context = context,
+                                            onSuccess = { lat, lng ->
+                                                storeLatitude = lat
+                                                storeLongitude = lng
+                                                Toast.makeText(context, "GPS Berhasil Diambil!", Toast.LENGTH_SHORT).show()
+                                            },
+                                            onError = { msg ->
+                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                            }
+                                        )
+                                    } else {
+                                        locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+                            ) {
+                                Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(16.dp), tint = AlfaBlue)
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("🎯 GPS Saya", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                            }
+                        }
+
+                        // Latitude & Longitude Inputs
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = storeLatitude.toString(),
+                                onValueChange = {
+                                    storeLatitude = it.toDoubleOrNull() ?: storeLatitude
+                                },
+                                label = { Text("Latitude") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.weight(1f)
+                            )
+
+                            OutlinedTextField(
+                                value = storeLongitude.toString(),
+                                onValueChange = {
+                                    storeLongitude = it.toDoubleOrNull() ?: storeLongitude
+                                },
+                                label = { Text("Longitude") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+
+                        Text(
+                            text = "📌 Koordinat Latitude & Longitude menentukan titik lokasi gerai Anda pada peta.",
+                            fontSize = 10.sp,
+                            color = TextMuted
+                        )
+
                         // Nomor Telepon Toko
                         OutlinedTextField(
                             value = storePhone,
@@ -544,6 +648,8 @@ fun StoreOwnerRegisterScreen(
                                     storeName = storeName,
                                     storeAddress = storeAddress,
                                     storePhone = storePhone,
+                                    latitude = storeLatitude,
+                                    longitude = storeLongitude,
                                     ktpBitmap = ktpBitmap
                                 )
                                 if (res.isSuccess) {
@@ -582,5 +688,17 @@ fun StoreOwnerRegisterScreen(
                 }
             }
         }
+    }
+
+    if (showMapPicker) {
+        StoreLocationPickerMapDialog(
+            initialLatitude = storeLatitude,
+            initialLongitude = storeLongitude,
+            onLocationPicked = { lat, lng ->
+                storeLatitude = lat
+                storeLongitude = lng
+            },
+            onDismiss = { showMapPicker = false }
+        )
     }
 }

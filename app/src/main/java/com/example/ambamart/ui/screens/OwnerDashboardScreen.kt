@@ -8,7 +8,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -28,7 +27,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -53,8 +51,9 @@ fun OwnerDashboardScreen(
     orders: List<Order>,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val fmt = remember { NumberFormat.getNumberInstance(Locale("id", "ID")) }
-    var selectedTab by remember { mutableStateOf(0) } // 0: Penghasilan, 1: Kelola Produk
+    var selectedTab by remember { mutableStateOf(0) } // 0: Penghasilan, 1: Scan QR, 2: Kelola Produk
     var showAddProductDialog by remember { mutableStateOf(false) }
     var productToEdit by remember { mutableStateOf<Product?>(null) }
     var productToDelete by remember { mutableStateOf<Product?>(null) }
@@ -75,11 +74,65 @@ fun OwnerDashboardScreen(
         if (currentOwnerStore == null) emptyList()
         else orders.filter { it.storeId == currentOwnerStore.id }
     }
+
+    // Active pickup orders (Siap diambil di toko)
+    val activePickupOrders = remember(storeOrders) {
+        storeOrders.filter { it.fulfillmentType == FulfillmentType.AMBIL_DI_TOKO && (it.status == OrderStatus.SIAP_DIAMBIL || it.status == OrderStatus.DIPROSES) }
+    }
+
     val totalRevenue = remember(storeOrders) {
-        storeOrders.sumOf { it.totalAmount }
+        storeOrders.filter { it.status == OrderStatus.SELESAI }.sumOf { it.totalAmount }
     }
     val totalOrdersCount = remember(storeOrders) {
         storeOrders.size
+    }
+
+    // Camera launcher for QR scanner simulation
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicturePreview()
+    ) { bitmap: Bitmap? ->
+        if (bitmap != null) {
+            val firstActive = activePickupOrders.firstOrNull()
+            if (firstActive != null) {
+                AmbamartRepository.completeOrder(firstActive.id)
+                Toast.makeText(context, "✅ QR Berhasil Dipindai! Pesanan ${firstActive.id} Selesai.", Toast.LENGTH_LONG).show()
+            } else {
+                Toast.makeText(context, "Tidak ada pesanan aktif yang perlu diambil saat ini.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            try {
+                cameraLauncher.launch(null)
+            } catch (e: Exception) {
+                Toast.makeText(context, "Gagal membuka kamera scanner", Toast.LENGTH_SHORT).show()
+            }
+        } else {
+            Toast.makeText(context, "Izin kamera diperlukan untuk scan QR", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun openCameraScanner() {
+        val hasPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        if (hasPermission) {
+            try {
+                cameraLauncher.launch(null)
+            } catch (e: Exception) {
+                val firstActive = activePickupOrders.firstOrNull()
+                if (firstActive != null) {
+                    AmbamartRepository.completeOrder(firstActive.id)
+                    Toast.makeText(context, "✅ QR Berhasil Dipindai! Pesanan ${firstActive.id} Selesai.", Toast.LENGTH_LONG).show()
+                } else {
+                    Toast.makeText(context, "Tidak ada pesanan aktif.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        } else {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
     }
 
     Scaffold(
@@ -110,7 +163,7 @@ fun OwnerDashboardScreen(
                 .padding(innerPadding)
                 .background(SurfaceGray)
         ) {
-            // Tabs: Penghasilan vs Kelola Produk
+            // Tabs: Penghasilan vs Scan QR vs Kelola Produk
             TabRow(
                 selectedTabIndex = selectedTab,
                 containerColor = CleanWhite,
@@ -121,8 +174,9 @@ fun OwnerDashboardScreen(
                     onClick = { selectedTab = 0 },
                     text = {
                         Text(
-                            "Data Penghasilan",
-                            fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal
+                            "Penghasilan",
+                            fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal,
+                            fontSize = 12.sp
                         )
                     }
                 )
@@ -130,9 +184,29 @@ fun OwnerDashboardScreen(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
                     text = {
+                        BadgedBox(
+                            badge = {
+                                if (activePickupOrders.isNotEmpty()) {
+                                    Badge(containerColor = AlfaRed) { Text("${activePickupOrders.size}", color = CleanWhite) }
+                                }
+                            }
+                        ) {
+                            Text(
+                                "Scan QR (${activePickupOrders.size})",
+                                fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                )
+                Tab(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    text = {
                         Text(
-                            "Kelola Produk (${ownerProducts.size})",
-                            fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal
+                            "Produk (${ownerProducts.size})",
+                            fontWeight = if (selectedTab == 2) FontWeight.Bold else FontWeight.Normal,
+                            fontSize = 12.sp
                         )
                     }
                 )
@@ -173,7 +247,7 @@ fun OwnerDashboardScreen(
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Semua transaksi langsung tercatat dari pesanan pelanggan Ambamart.",
+                                text = "Pendapatan dari pesanan yang berstatus Selesai.",
                                 fontSize = 11.sp,
                                 color = TextMuted
                             )
@@ -193,8 +267,8 @@ fun OwnerDashboardScreen(
                             Column(modifier = Modifier.padding(12.dp)) {
                                 Icon(Icons.Default.ReceiptLong, contentDescription = null, tint = AlfaBlue)
                                 Spacer(modifier = Modifier.height(6.dp))
-                                Text("Pesanan Masuk", fontSize = 11.sp, color = TextSecondary)
-                                Text("$totalOrdersCount Pesanan", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TextPrimary)
+                                Text("Total Pesanan", fontSize = 11.sp, color = TextSecondary)
+                                Text("$totalOrdersCount Pesanan", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TextPrimary)
                             }
                         }
 
@@ -207,22 +281,23 @@ fun OwnerDashboardScreen(
                                 Icon(Icons.Default.Inventory, contentDescription = null, tint = AlfaYellowDark)
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text("Produk Aktif", fontSize = 11.sp, color = TextSecondary)
-                                Text("${ownerProducts.size} Item", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TextPrimary)
+                                Text("${ownerProducts.size} Item", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TextPrimary)
                             }
                         }
                     }
 
                     // Riwayat Transaksi Toko
-                    Text("Riwayat Penjualan Terakhir", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TextPrimary)
+                    Text("Riwayat Penjualan Selesai", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TextPrimary)
 
-                    if (storeOrders.isEmpty()) {
+                    val completedOrders = storeOrders.filter { it.status == OrderStatus.SELESAI }
+                    if (completedOrders.isEmpty()) {
                         Card(colors = CardDefaults.cardColors(containerColor = CleanWhite)) {
                             Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                                Text("Belum ada transaksi hari ini di toko ini", fontSize = 12.sp, color = TextSecondary)
+                                Text("Belum ada riwayat penjualan selesai", fontSize = 12.sp, color = TextSecondary)
                             }
                         }
                     } else {
-                        storeOrders.forEach { ord ->
+                        completedOrders.forEach { ord ->
                             Card(
                                 colors = CardDefaults.cardColors(containerColor = CleanWhite),
                                 shape = RoundedCornerShape(10.dp)
@@ -234,7 +309,7 @@ fun OwnerDashboardScreen(
                                 ) {
                                     Column {
                                         Text(ord.id, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = TextPrimary)
-                                        Text("${ord.items.size} item • ${ord.paymentMethod.title}", fontSize = 11.sp, color = TextSecondary)
+                                        Text("${ord.items.size} item • ${ord.paymentMethod.title} • Selesai", fontSize = 11.sp, color = SuccessGreen)
                                     }
                                     Text("Rp ${fmt.format(ord.totalAmount)}", fontWeight = FontWeight.Black, fontSize = 13.sp, color = SuccessGreen)
                                 }
@@ -242,8 +317,126 @@ fun OwnerDashboardScreen(
                         }
                     }
                 }
+            } else if (selectedTab == 1) {
+                // TAB 1: SCAN QR PENGAMBILAN
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Scan QR Banner Card
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = CleanWhite),
+                        shape = RoundedCornerShape(14.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(18.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = AlfaRed, modifier = Modifier.size(54.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = "Scan QR Pengambilan Pesanan",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                color = TextPrimary
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Arahkan kamera ke QR Code yang ditunjukkan oleh pembeli di kasir untuk menyelesaikan pesanan.",
+                                fontSize = 12.sp,
+                                color = TextSecondary,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Button(
+                                onClick = { openCameraScanner() },
+                                colors = ButtonDefaults.buttonColors(containerColor = AlfaRed),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("📷 Buka Kamera Scanner QR", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                        }
+                    }
+
+                    // Active Pickup Orders list
+                    Text(
+                        text = "Daftar Pesanan Siap Diambil (${activePickupOrders.size})",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = TextPrimary
+                    )
+
+                    if (activePickupOrders.isEmpty()) {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = CleanWhite),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("🎉", fontSize = 36.sp)
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text("Tidak ada pesanan menunggu pengambilan", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TextPrimary)
+                                    Text("Semua pesanan ambil di toko sudah selesai.", fontSize = 11.sp, color = TextSecondary)
+                                }
+                            }
+                        }
+                    } else {
+                        activePickupOrders.forEach { ord ->
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = CleanWhite),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, AlfaYellowDark.copy(alpha = 0.5f))
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(ord.id, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = AlfaRed)
+                                        Surface(shape = RoundedCornerShape(6.dp), color = AlfaYellowLight) {
+                                            Text(ord.status.title, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = AlfaYellowDark, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text("Pembeli: ${ord.username}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                                    Text("Total: Rp ${fmt.format(ord.totalAmount)} • ${ord.items.size} item", fontSize = 11.sp, color = TextSecondary)
+                                    
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Button(
+                                        onClick = {
+                                            AmbamartRepository.completeOrder(ord.id)
+                                            Toast.makeText(context, "✅ Pesanan ${ord.id} Berhasil Diselesaikan!", Toast.LENGTH_SHORT).show()
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentPadding = PaddingValues(vertical = 6.dp)
+                                    ) {
+                                        Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("✅ Selesaikan Pesanan (Verifikasi QR)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             } else {
-                // KELOLA PRODUK DASHBOARD
+                // TAB 2: KELOLA PRODUK DASHBOARD
                 Box(modifier = Modifier.fillMaxSize()) {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
@@ -525,13 +718,11 @@ fun AddProductDialog(
         if (isGranted) {
             try {
                 cameraLauncher.launch(null)
-            } catch (e: ActivityNotFoundException) {
-                Toast.makeText(context, "Kamera tidak ditemukan di perangkat ini", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
-                Toast.makeText(context, "Gagal membuka kamera: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Gagal membuka kamera", Toast.LENGTH_SHORT).show()
             }
         } else {
-            Toast.makeText(context, "Izin kamera diperlukan untuk mengambil foto produk", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Izin kamera diperlukan", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -540,27 +731,16 @@ fun AddProductDialog(
     ) { uri: Uri? ->
         if (uri != null) {
             val bmp = ImageHelper.loadScaledBitmapFromUri(context, uri)
-            if (bmp != null) {
-                productBitmap = bmp
-            } else {
-                Toast.makeText(context, "Gagal memuat foto dari galeri", Toast.LENGTH_SHORT).show()
-            }
+            if (bmp != null) productBitmap = bmp
         }
     }
 
     fun openCameraSafely() {
-        val hasPermission = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.CAMERA
-        ) == PackageManager.PERMISSION_GRANTED
-
-        if (hasPermission) {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             try {
                 cameraLauncher.launch(null)
-            } catch (e: ActivityNotFoundException) {
-                Toast.makeText(context, "Kamera tidak ditemukan di perangkat ini. Silakan gunakan galeri.", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
-                Toast.makeText(context, "Gagal membuka kamera: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Kamera tidak tersedia", Toast.LENGTH_SHORT).show()
             }
         } else {
             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)

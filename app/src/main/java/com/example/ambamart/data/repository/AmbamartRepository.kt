@@ -66,17 +66,48 @@ object AmbamartRepository {
     private val _selectedStore = MutableStateFlow<Store?>(defaultStores.firstOrNull())
     val selectedStore: StateFlow<Store?> = _selectedStore.asStateFlow()
 
+    private val _userLocation = MutableStateFlow<Pair<Double, Double>?>(null)
+    val userLocation: StateFlow<Pair<Double, Double>?> = _userLocation.asStateFlow()
+
     fun selectStore(store: Store?) {
         _selectedStore.value = store
     }
 
     fun updateStoreDistances(userLat: Double, userLng: Double) {
+        _userLocation.value = Pair(userLat, userLng)
+
         _stores.update { currentStores ->
-            currentStores.map { s ->
-                val dist = LocationHelper.calculateDistanceKm(userLat, userLng, s.latitude, s.longitude)
-                s.copy(distanceKm = dist)
+            // Check if default stores are too far (user is testing outside Jakarta)
+            val isFarAway = currentStores.none { s ->
+                LocationHelper.calculateDistanceKm(userLat, userLng, s.latitude, s.longitude) < 30.0
+            }
+
+            currentStores.mapIndexed { index, s ->
+                val targetLat = if (isFarAway && s.id.startsWith("store_")) {
+                    when (index % 3) {
+                        0 -> userLat - 0.004
+                        1 -> userLat + 0.006
+                        else -> userLat + 0.012
+                    }
+                } else s.latitude
+
+                val targetLng = if (isFarAway && s.id.startsWith("store_")) {
+                    when (index % 3) {
+                        0 -> userLng - 0.003
+                        1 -> userLng + 0.007
+                        else -> userLng - 0.008
+                    }
+                } else s.longitude
+
+                val dist = LocationHelper.calculateDistanceKm(userLat, userLng, targetLat, targetLng)
+                s.copy(
+                    latitude = targetLat,
+                    longitude = targetLng,
+                    distanceKm = dist
+                )
             }.sortedBy { it.distanceKm }
         }
+
         val currentSelected = _selectedStore.value
         if (currentSelected != null) {
             val updated = _stores.value.find { it.id == currentSelected.id }
@@ -511,6 +542,16 @@ object AmbamartRepository {
         }
     }
 
+    fun completeOrder(orderId: String) {
+        _orders.update { ordersList ->
+            ordersList.map { ord ->
+                if (ord.id == orderId || ord.pickupQrContent?.contains(orderId) == true) {
+                    ord.copy(status = OrderStatus.SELESAI, deliveryCountdownSeconds = 0)
+                } else ord
+            }
+        }
+    }
+
     // ----------------------------------------------------
     // STORE OWNER REGISTRATION & APPROVAL (ADMIN)
     // ----------------------------------------------------
@@ -523,6 +564,8 @@ object AmbamartRepository {
         storeName: String,
         storeAddress: String,
         storePhone: String,
+        latitude: Double = -6.2088,
+        longitude: Double = 106.8456,
         ktpBitmap: Bitmap?
     ): Result<StoreOwnerApplication> {
         val user = _currentUser.value ?: return Result.failure(Exception("Harus login untuk mendaftar pemilik toko."))
@@ -536,6 +579,8 @@ object AmbamartRepository {
             storeName = storeName.trim(),
             storeAddress = storeAddress.trim(),
             storePhone = storePhone.trim(),
+            latitude = latitude,
+            longitude = longitude,
             ktpPhotoBitmap = ktpBitmap,
             submissionDate = dateStr,
             status = ApplicationStatus.PENDING,
@@ -554,7 +599,7 @@ object AmbamartRepository {
             list.map { if (it.id == applicationId) it.copy(status = ApplicationStatus.APPROVED) else it }
         }
 
-        // Create new registered store
+        // Create new registered store with location coordinates
         val newStoreId = "store_" + UUID.randomUUID().toString().take(6)
         val newStore = Store(
             id = newStoreId,
@@ -564,7 +609,9 @@ object AmbamartRepository {
             ownerUserId = app.userId,
             rating = 5.0,
             distanceKm = 1.0,
-            openingHours = "07.00 - 22.00"
+            openingHours = "07.00 - 22.00",
+            latitude = app.latitude,
+            longitude = app.longitude
         )
         _stores.update { it + newStore }
         if (_selectedStore.value == null) {
