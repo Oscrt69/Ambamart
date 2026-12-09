@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,6 +60,7 @@ fun CartScreen(
     }
 
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     var isCheckingOut by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var showQrisModal by remember { mutableStateOf(false) }
@@ -151,16 +153,18 @@ fun CartScreen(
                                     showQrisModal = true
                                 } else {
                                     // Fake Money / Skip Payment
-                                    val res = AmbamartRepository.checkout(
-                                        fulfillmentType = fulfillmentType,
-                                        deliveryAddress = if (fulfillmentType == FulfillmentType.ANTER_KE_RUMAH) deliveryAddress else null,
-                                        paymentMethod = selectedPaymentMethod
-                                    )
-                                    if (res.isSuccess) {
-                                        VibrationHelper.vibrateSuccess(context)
-                                        onCheckoutSuccess(res.getOrThrow())
-                                    } else {
-                                        errorMessage = res.exceptionOrNull()?.message ?: "Gagal checkout."
+                                    coroutineScope.launch {
+                                        val res = AmbamartRepository.checkout(
+                                            fulfillmentType = fulfillmentType,
+                                            deliveryAddress = if (fulfillmentType == FulfillmentType.ANTER_KE_RUMAH) deliveryAddress else null,
+                                            paymentMethod = selectedPaymentMethod
+                                        )
+                                        if (res.isSuccess) {
+                                            VibrationHelper.vibrateSuccess(context)
+                                            onCheckoutSuccess(res.getOrThrow())
+                                        } else {
+                                            errorMessage = res.exceptionOrNull()?.message ?: "Gagal checkout."
+                                        }
                                     }
                                 }
                             }
@@ -774,16 +778,18 @@ fun CartScreen(
                 Button(
                     onClick = {
                         showQrisModal = false
-                        val res = com.example.ambamart.data.repository.AmbamartRepository.checkout(
-                            fulfillmentType = fulfillmentType,
-                            deliveryAddress = if (fulfillmentType == FulfillmentType.ANTER_KE_RUMAH) deliveryAddress else null,
-                            paymentMethod = PaymentMethod.QRIS_TOKOPAY
-                        )
-                        if (res.isSuccess) {
-                            VibrationHelper.vibrateSuccess(context)
-                            onCheckoutSuccess(res.getOrThrow())
-                        } else {
-                            errorMessage = res.exceptionOrNull()?.message ?: "Gagal checkout."
+                        coroutineScope.launch {
+                            val res = com.example.ambamart.data.repository.AmbamartRepository.checkout(
+                                fulfillmentType = fulfillmentType,
+                                deliveryAddress = if (fulfillmentType == FulfillmentType.ANTER_KE_RUMAH) deliveryAddress else null,
+                                paymentMethod = PaymentMethod.QRIS_TOKOPAY
+                            )
+                            if (res.isSuccess) {
+                                VibrationHelper.vibrateSuccess(context)
+                                onCheckoutSuccess(res.getOrThrow())
+                            } else {
+                                errorMessage = res.exceptionOrNull()?.message ?: "Gagal checkout."
+                            }
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = AlfaRed)

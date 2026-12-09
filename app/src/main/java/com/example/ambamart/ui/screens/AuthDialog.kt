@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +50,7 @@ fun AuthDialog(
     onSuccess: () -> Unit
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     var selectedTab by remember { mutableStateOf(0) } // 0: Masuk, 1: Daftar Member
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -255,11 +257,13 @@ fun AuthDialog(
                                     errorMessage = "Username tidak boleh kosong!"
                                     return@Button
                                 }
-                                val res = AmbamartRepository.login(loginUsername, loginPassword)
-                                if (res.isSuccess) {
-                                    onSuccess()
-                                } else {
-                                    errorMessage = res.exceptionOrNull()?.message ?: "Gagal login."
+                                coroutineScope.launch {
+                                    val res = AmbamartRepository.login(loginUsername, loginPassword)
+                                    if (res.isSuccess) {
+                                        onSuccess()
+                                    } else {
+                                        errorMessage = res.exceptionOrNull()?.message ?: "Gagal login."
+                                    }
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = AlfaRed),
@@ -283,11 +287,13 @@ fun AuthDialog(
                                         title = "Login Biometrik Ambamart",
                                         subtitle = "Tempelkan sidik jari Anda untuk masuk",
                                         onSuccess = {
-                                            val res = AmbamartRepository.login("member_trial", "123")
-                                            if (res.isSuccess) {
-                                                onSuccess()
-                                            } else {
-                                                errorMessage = "Gagal login biometrik."
+                                            coroutineScope.launch {
+                                                val res = AmbamartRepository.login("member_trial", "123")
+                                                if (res.isSuccess) {
+                                                    onSuccess()
+                                                } else {
+                                                    errorMessage = "Gagal login biometrik."
+                                                }
                                             }
                                         },
                                         onError = { err ->
@@ -534,18 +540,20 @@ fun AuthDialog(
                                 val emailToUse = if (regEmail.isBlank()) "${regUsername.trim()}@ambamart.com" else regEmail
                                 val phoneToUse = if (regPhone.isBlank()) "08123456789" else regPhone
 
-                                val res = AmbamartRepository.register(
-                                    username = regUsername,
-                                    pass = regPassword,
-                                    email = emailToUse,
-                                    phone = phoneToUse,
-                                    profileBitmap = regPhotoBitmap,
-                                    dummyAvatarKey = regDummyAvatarKey
-                                )
-                                if (res.isSuccess) {
-                                    onSuccess()
-                                } else {
-                                    errorMessage = res.exceptionOrNull()?.message ?: "Gagal registrasi."
+                                coroutineScope.launch {
+                                    val res = AmbamartRepository.register(
+                                        username = regUsername,
+                                        pass = regPassword,
+                                        email = emailToUse,
+                                        phone = phoneToUse,
+                                        profileBitmap = regPhotoBitmap,
+                                        dummyAvatarKey = regDummyAvatarKey
+                                    )
+                                    if (res.isSuccess) {
+                                        onSuccess()
+                                    } else {
+                                        errorMessage = res.exceptionOrNull()?.message ?: "Gagal registrasi."
+                                    }
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = AlfaRed),

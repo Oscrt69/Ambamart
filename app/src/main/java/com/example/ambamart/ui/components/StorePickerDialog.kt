@@ -42,7 +42,6 @@ fun StorePickerDialog(
 ) {
     val context = LocalContext.current
     val userLocation by AmbamartRepository.userLocation.collectAsState()
-    val storesUseFallback by AmbamartRepository.storesUseFallback.collectAsState()
     var isLocating by remember { mutableStateOf(false) }
     var viewMode by remember { mutableStateOf(0) } // 0: List, 1: In-App Map
 
@@ -171,19 +170,6 @@ fun StorePickerDialog(
                             }
                         }
                     }
-                }
-
-                if (storesUseFallback) {
-                    Text(
-                        text = "⚠️ Lokasi Indomaret terdekat tidak dapat dimuat atau tidak cukup. Gerai bertanda \"Sekitar lokasi Anda\" memakai lokasi perkiraan. Tekan GPS Terdekat untuk mencoba lagi.",
-                        fontSize = 11.sp,
-                        color = WarningOrange,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp)
-                            .background(AlfaYellowLight, RoundedCornerShape(8.dp))
-                            .padding(8.dp)
-                    )
                 }
 
                 if (stores.isEmpty()) {

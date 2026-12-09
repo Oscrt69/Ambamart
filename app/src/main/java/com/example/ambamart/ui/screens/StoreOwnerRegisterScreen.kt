@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +52,7 @@ fun StoreOwnerRegisterScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     var fullName by remember { mutableStateOf("") }
     var nik by remember { mutableStateOf("") }
     var storeName by remember { mutableStateOf("") }
@@ -642,22 +644,24 @@ fun StoreOwnerRegisterScreen(
                                     errorMessage = "Mohon lengkapi semua data formulir!"
                                     return@Button
                                 }
-                                val res = AmbamartRepository.submitStoreOwnerApplication(
-                                    fullName = fullName,
-                                    nik = nik,
-                                    storeName = storeName,
-                                    storeAddress = storeAddress,
-                                    storePhone = storePhone,
-                                    latitude = storeLatitude,
-                                    longitude = storeLongitude,
-                                    ktpBitmap = ktpBitmap
-                                )
-                                if (res.isSuccess) {
-                                    isSubmittedSuccess = true
-                                    isEditingRejected = false
-                                    onSuccessSubmitted()
-                                } else {
-                                    errorMessage = res.exceptionOrNull()?.message ?: "Gagal mengirimkan pengajuan."
+                                coroutineScope.launch {
+                                    val res = AmbamartRepository.submitStoreOwnerApplication(
+                                        fullName = fullName,
+                                        nik = nik,
+                                        storeName = storeName,
+                                        storeAddress = storeAddress,
+                                        storePhone = storePhone,
+                                        latitude = storeLatitude,
+                                        longitude = storeLongitude,
+                                        ktpBitmap = ktpBitmap
+                                    )
+                                    if (res.isSuccess) {
+                                        isSubmittedSuccess = true
+                                        isEditingRejected = false
+                                        onSuccessSubmitted()
+                                    } else {
+                                        errorMessage = res.exceptionOrNull()?.message ?: "Gagal mengirimkan pengajuan."
+                                    }
                                 }
                             },
                             modifier = Modifier
