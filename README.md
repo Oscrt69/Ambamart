@@ -39,6 +39,16 @@ Aplikasi mobile Android berbasis **Android Studio**, **Kotlin**, dan **Jetpack C
 
 ---
 
+## 🛠️ Arsitektur Backend & Cara Kerjanya (In-Memory Reactive Repository)
+
+* **Pendekatan Backend Lokal (*Standalone Offline-First*)**: Ambamart menggunakan pola *Repository Pattern* berpusat pada `AmbamartRepository.kt` yang bertindak sebagai *Local Reactive Backend* berbasis **Kotlin `StateFlow`**.
+* **Bagaimana Cara Kerjanya?**:
+  * Seluruh data aplikasi (seperti daftar produk, gerai toko, akun pengguna, keranjang belanja, dan riwayat pesanan) disimpan dan dikelola langsung di dalam memori aplikasi selama sesi aktif (*in-memory*).
+  * Setiap kali terjadi aksi (misal: penambahan produk oleh *owner*, perubahan saldo, atau pembuatan pesanan baru), *StateFlow* memancarkan pembaruan data secara instan (*reactive*), sehingga seluruh komponen UI memperbarui tampilannya secara *real-time*.
+  * **Kelebihan**: Aplikasi berjalan sangat cepat tanpa latensi jaringan, 100% bebas dari gangguan *server down* atau koneksi terputus, serta sangat bersih dan andal untuk keperluan demonstrasi/presentasi tugas kuliah.
+
+---
+
 ## ⚙️ Penjelasan Detail Logika Program (Core Business Logic)
 
 ### 1. Logika Pendaftaran & Login Member (`AuthDialog.kt`)
@@ -92,7 +102,7 @@ app/src/main/java/com/example/ambamart/
     └── screens/
         ├── HomeScreen.kt                # Beranda, banner promo, filter kategori & grid produk
         ├── CartScreen.kt                # Keranjang, kalkulasi diskon, fulfillment & pemicu getar sukses
-        ├── OrderDetailScreen.kt         # Tampilan QR ambil toko & timer 3 menit anter rumah
+        ├── OrderDetailScreen.kt         # Order QR ambil toko & timer 3 menit anter rumah
         ├── OrderHistoryScreen.kt        # Riwayat seluruh pesanan
         ├── PromoScreen.kt               # Rincian keuntungan tingkatan member & voucher
         ├── StoreOwnerRegisterScreen.kt  # Form pendaftaran owner toko dengan foto KTP kamera
