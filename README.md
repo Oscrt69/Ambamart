@@ -53,12 +53,15 @@ Aplikasi mobile Android berbasis **Android Studio**, **Kotlin**, dan **Jetpack C
 * **Verifikasi Calon Owner**: Admin meninjau permohonan toko berstatus *Pending* beserta foto KTP. Saat Admin menekan **Setuju (ACC)** (`approveStoreOwnerApplication`), sistem secara otomatis membuat cabang toko baru (`Store`) dengan koordinat GPS, menaikkan *role* pengguna menjadi `STORE_OWNER`, dan menautkannya ke gerai tersebut.
 * **Pengaturan Tokopay & Tier Diskon**: Admin dapat mengubah kredensial API Tokopay (*Merchant ID*, *API Key*, *Secret Key*) serta mengatur persentase diskon untuk tiap tingkatan member (*Bronze, Silver, Gold, Diamond*).
 
-### 4. Logika Penyelesaian Pembayaran & Checkout (`CartScreen.kt` & `VibrationHelper.kt`)
+### 4. Logika Penyelesaian Pembayaran, Checkout, & QR Code Pickup (`CartScreen.kt` & `VibrationHelper.kt`)
 * **Kalkulasi Diskon & Poin**: Total harga belanjaan otomatis dipotong berdasarkan diskon kategori produk dan *tier* member saat ini (*Bronze 5%*, *Silver 8%*, *Gold 10%*, *Diamond 10%*). Setiap pembayaran sukses memberikan cashback **10% poin dari total bayar** (dibulatkan tanpa desimal).
 * **Eksekusi Pembayaran & Sensor Getar**:
   * Pengguna memilih metode pembayaran (*Fake Money*, *QRIS*, atau *Skip Pembayaran*).
   * Saat pembayaran divalidasi dan berhasil diselesaikan di `AmbamartRepository.checkout`, sistem otomatis **memicu Sensor Getar (*Haptic Feedback*)** melalui `VibrationHelper.vibrateSuccess(context)`.
   * Stok produk gerai dikurangi, keranjang dikosongkan, dan pengguna diarahkan ke layar *OrderDetailScreen* (memunculkan *Pickup QR* untuk ambil di toko atau *Live Timer 3 menit* untuk kurir antar rumah).
+* **Logika QR Code Pickup & Verifikasi Kasir (Ambil di Toko)**:
+  * *Penerbitan QR (Sisi Pembeli)*: Saat memilih metode *Ambil di Toko*, sistem menyusun data pesanan (ID pesanan, nama toko, item, total harga) menjadi teks terstruktur dan merendernya menjadi gambar QR Code menggunakan pustaka ZXing (`QrCodeImage.kt`).
+  * *Pemindaian & Deteksi (Sisi Owner/Kasir)*: Pemilik toko membuka Dashboard Owner (`OwnerDashboardScreen.kt`) yang menampilkan daftar pesanan masuk. Melalui tombol *Scan QR Pickup Pelanggan*, sistem memindai dan mencocokkan string payload QR dengan database pesanan di repositori (`AmbamartRepository.orders`), memverifikasi rincian belanja, lalu menyelesaikan status pesanan (`OrderStatus.SELESAI`).
 
 ---
 
