@@ -1,103 +1,106 @@
-# Ambamart - Aplikasi Mobile Belanja Online & Integrasi Sensor Android (Tugas Project Kuliah)
+# Ambamart - Aplikasi Mobile Belanja Online & Integrasi Sensor Android
 
-Aplikasi mobile Android berbasis **Android Studio**, **Kotlin**, dan **Jetpack Compose** dengan desain visual modern terinspirasi oleh **Alfamart / Alfagift** (Putih bersih dengan aksen Merah khas Alfamart, aksen Kuning & Biru), serta lengkap dengan integrasi **4 Sensor Perangkat Keras Android**.
-
----
-
-## 📱 Fitur Utama & Integrasi Sensor Android
-
-### 1. Integrasi Perangkat Keras & Sensor (Hardware Sensors)
-1. **Sensor Kamera (Image Capture / Media Store)**:
-   - Digunakan untuk mengambil **Foto Profil** saat registrasi/profil member.
-   - Digunakan untuk mengambil **Foto KTP** saat pendaftaran calon Owner Toko.
-   - Digunakan untuk mengunggah **Foto Produk** pada manajemen CRUD Produk oleh Owner.
-2. **Sensor GPS / Lokasi (`FusedLocationProviderClient`)**:
-   - Membaca koordinat GPS riil pengguna untuk mendeteksi dan menghitung jarak cabang toko terdekat menggunakan rumus *Haversine*.
-   - **Peta Interaktif In-App (`InAppStoreMapView`)**: Peta vektor interaktif di dalam aplikasi untuk memilih cabang gerai toko Ambamart secara visual.
-3. **Sensor Biometrik (`BiometricPrompt`)**:
-   - **Login Cepat**: Masuk ke aplikasi dengan verifikasi sidik jari (*Fingerprint*) atau pengenalan wajah (*Face ID*).
-   - **Checkout Aman**: Konfirmasi biometrik sebelum pembayaran pesanan diproses.
-4. **Sensor NFC (Near Field Communication)**:
-   - **Cek Saldo & Top-Up E-Money**: Menempelkan kartu NFC fisik (BCA Flazz, Mandiri e-Money, BRI Brizzi, BNI TapCash) di belakang HP untuk membaca nomor kartu dan melakukan top-up instan bersumber dari *Fake Money*.
-   - **NFC Tap Payment (Kasir Toko Fisik)**: Melakukan pembayaran pesanan di kasir toko fisik dengan menempelkan kartu e-money via NFC.
+Aplikasi mobile Android berbasis **Android Studio**, **Kotlin**, dan **Jetpack Compose** dengan desain visual modern terinspirasi oleh **Alfamart / Alfagift** (Putih bersih dengan aksen Merah khas Alfamart, serta aksen Kuning & Biru). Projek ini juga mengintegrasikan **5 Sensor Perangkat Keras Android** serta **Arsitektur Logika Repository Reactive (*StateFlow*)**.
 
 ---
 
-### 2. Katalog Produk Dummy Bawaan
-Aplikasi dilengkapi dengan 5 produk dummy siap beli untuk keperluan demo:
-1. **Air mineral kemasan 600ml** (Makanan & Minuman - Rp 4.500) 💧
-2. **Frozen nugget ayam 500g** (Makanan & Minuman - Rp 35.000) 🍗
-3. **Susu kental manis putih 370g** (Makanan & Minuman - Rp 15.500) 🥛
-4. **Smartphone kentang RAM 4GB** (Elektronik - Rp 1.250.000) 📱
-5. **Laptop Basing Core i3 Gen 11** (Elektronik - Rp 4.899.000) 💻
+## 🛰️ Penjelasan 5 Sensor Perangkat Keras yang Digunakan
+
+1. **📸 Sensor Kamera (Image Capture / Media Store)**
+   * **Implementasi**: Menggunakan `MediaStore.ACTION_IMAGE_CAPTURE` (`ActivityResultContracts.TakePicturePreview()`).
+   * **Fungsi di Aplikasi**:
+     * Pengambilan **Foto Profil** saat registrasi atau perubahan akun member.
+     * Pengambilan **Foto KTP** saat pendaftaran calon Pemilik Gerai Toko (*Store Owner*).
+     * Pengambilan **Foto Produk** saat penambahan/pengeditan produk (*CRUD Product*) oleh Owner Toko.
+
+2. **📍 Sensor GPS & Lokasi (`FusedLocationProviderClient` & `InAppStoreMapView`)**
+   * **Implementasi**: Menggunakan Google Play Services Location (`FusedLocationProviderClient`) dan rumus *Haversine* untuk kalkulasi jarak.
+   * **Fungsi di Aplikasi**:
+     * Mendeteksi koordinat lintang (*latitude*) dan bujur (*longitude*) perangkat secara akurat.
+     * Menghitung jarak kilometer dari posisi pengguna ke setiap cabang gerai Ambamart secara *real-time*.
+     * **Peta Interaktif In-App (`InAppStoreMapView`)**: Menyediakan kanvas peta vektor interaktif di dalam aplikasi lengkap dengan titik posisi GPS pengguna (radar biru) dan pin gerai toko. Pengguna dapat mengetuk pin toko pada peta untuk memilih gerai.
+
+3. **🔐 Sensor Biometrik (`BiometricPrompt`)**
+   * **Implementasi**: Menggunakan pustaka `androidx.biometric:biometric` (`BiometricPrompt`).
+   * **Fungsi di Aplikasi**:
+     * **Login Cepat**: Masuk ke akun member menggunakan verifikasi sidik jari (*Fingerprint*) atau pemindaian wajah (*Face ID*).
+     * **Checkout Aman**: Memverifikasi identitas pengguna dengan sidik jari sebelum transaksi pembayaran pesanan diproses.
+
+4. **🎙️ Sensor Mikrofon / Suara (`SpeechRecognizer` / `RecognizerIntent`)**
+   * **Implementasi**: Menggunakan Android `RecognizerIntent.ACTION_RECOGNIZE_SPEECH` (*Speech-to-Text*).
+   * **Fungsi di Aplikasi**:
+     * Fitur **Voice Search** pada kolom pencarian produk di bagian atas aplikasi (*TopBar*).
+     * Pengguna dapat mengetuk ikon mikrofon dan mengucapkan nama produk (misal: *"Susu kental manis"* atau *"Laptop"*), dan sistem akan otomatis mengetikkan kata kunci tersebut untuk menyaring katalog produk secara instan.
+
+5. **📳 Sensor Getar / Haptic Feedback (`Vibrator` & `VibrationEffect`)**
+   * **Implementasi**: Menggunakan Android `Vibrator` dan `VibrationEffect` melalui [VibrationHelper.kt](file:///C:/Users/USER/AndroidStudioProjects/Ambamart/app/src/main/java/com/example/ambamart/utils/VibrationHelper.kt).
+   * **Fungsi di Aplikasi**:
+     * Memberikan **umpan balik haptik (*haptic feedback*) berupa getaran berpola sukses** secara otomatis sesaat setelah transaksi pembayaran atau *checkout* pesanan berhasil diselesaikan.
 
 ---
 
-### 3. Sistem 4 Role Pengguna
-1. **Guest (Default)**
-   - Dapat melihat katalog produk, mencari produk, melihat promo, dan melihat gerai toko.
-   - **Tidak dapat checkout**. Saat menekan tombol beli, sistem otomatis menampilkan modal **Masuk / Registrasi**.
-2. **Member (Pelanggan)**
-   - **2 Tipe Member**: *Member Uji Coba Poin* (Fake Money & Skip Pembayaran) dan *Member Biasa* (QRIS Tokopay / NFC E-Money).
-   - **Tier & Diskon**: Bronze (5%), Silver (8%), Gold (10%), Diamond (10% semua produk).
-   - **Cashback Poin**: Mendapatkan 10% poin dari total harga bayar.
-3. **Owner Toko (Pemilik Gerai)**
-   - Mendaftar via formulir KTP kamera & disetujui Admin.
-   - Dashboard omset, riwayat penjualan, dan CRUD produk.
-4. **Admin Aplikasi**
-   - Verifikasi (ACC/Tolak) owner toko, pengaturan kredensial API Tokopay, dan monitoring gerai.
+## ⚙️ Penjelasan Logika yang Berjalan pada Projek
 
----
+### 1. Arsitektur Repository & Reactive State Management (`AmbamartRepository.kt`)
+* **Pola In-Memory Reactive State**: Projek ini menggunakan *Singleton Repository* (`AmbamartRepository`) yang mengelola seluruh data aplikasi menggunakan **Kotlin `StateFlow`**.
+* **Cara Kerja**:
+  * Seluruh data (pengguna aktif, daftar produk, cabang toko, keranjang belanja, riwayat pesanan, dan konfigurasi) disimpan dan diproses secara lokal dalam memori (*offline-first*).
+  * Setiap kali ada perubahan data (misal: kuantitas keranjang bertambah, saldo fake money berkurang, atau pesanan baru dibuat), *StateFlow* memancarkan pembaruan secara instan (*reactive*), sehingga seluruh UI ter-render ulang secara *real-time* tanpa latensi jaringan.
+  * Sangat andal untuk demo kuliah karena selalu bersih, cepat, dan tidak bergantung pada server eksternal.
 
-## 🛒 Alur Pembelian & Sensor (User Flow)
-1. **Login / Registrasi & Biometrik**:
-   - Pendaftaran foto profil via kamera atau opsi login instan via **Sensor Biometrik**.
-2. **Pilih Gerai Toko & Peta In-App**:
-   - Memilih gerai via daftar berjarak GPS atau **Peta Interaktif In-App**.
-3. **Pilih Barang & Keranjang Belanja**:
-   - Diskon otomatis dihitung sesuai tier member.
-4. **Metode Pembayaran (QRIS, Fake Money, & NFC Tap)**:
-   - **NFC Tap E-Money**: Tempelkan kartu e-money/Flazz di belakang HP untuk membayar di kasir fisik.
-   - **QRIS Tokopay** & **Fake Money**.
+### 2. Sistem 4 Role Pengguna
+* **Guest (Tamu)**: Dapat menjelajahi katalog, mencari produk, melihat promo, dan memilih gerai toko. Tombol beli/keranjang akan otomatis memicu modal login/registrasi.
+* **Member (Pelanggan)**: 
+  * *Member Uji Coba*: Mendapatkan saldo *Fake Money* yang bisa diatur bebas dan opsi *Skip Pembayaran* untuk pengujian cepat.
+  * *Member Biasa*: Pembayaran menggunakan QRIS Tokopay.
+  * *Sistem Tier & Cashback*: Bronze (diskon 5% F&B), Silver (8%), Gold (10% F&B + Elektronik), dan Diamond (10% semua produk tanpa terkecuali), serta cashback **10% poin dari total bayar**.
+* **Owner Toko (Pemilik Gerai)**: Mengelola manajemen produk (tambah, ubah harga/stok, hapus) khusus untuk gerai tempatnya terdaftar.
+* **Admin Aplikasi**: Meninjau pendaftaran calon owner (verifikasi foto KTP), mengatur kredensial API Tokopay, dan memonitor seluruh gerai.
+
+### 3. Logika Alur Pembelian & Pemenuhan Pesanan (`CartScreen.kt` & `OrderDetailScreen.kt`)
+* **Metode Fulfillment**:
+  * *Ambil di Toko*: Menghasilkan kode QR pengambilan pesanan (*Pickup QR*) dengan rincian teks lengkap untuk kasir.
+  * *Anter ke Rumah*: Menjalankan coroutine *Live Timer Countdown* selama **3 menit** (`03:00` hingga `00:00`) untuk simulasi pengantaran kurir.
+* **Konfirmasi & Eksekusi Pembayaran**:
+  * Pengguna memilih metode pembayaran (QRIS Tokopay, Fake Money, atau Skip Pembayaran).
+  * Setelah pembayaran disetujui, sistem memicu **Sensor Getar (`VibrationHelper.vibrateSuccess`)**, mencatat riwayat pesanan, dan mengosongkan keranjang.
 
 ---
 
 ## 📂 Struktur Arsitektur Kode
 ```
 app/src/main/java/com/example/ambamart/
-├── MainActivity.kt                      # Entry point (NFC Foreground Dispatch & AppCompatActivity)
+├── MainActivity.kt                      # Entry point (Edge-to-edge & AppCompatActivity)
 ├── data/
 │   ├── model/
 │   │   ├── User.kt                      # Role, MemberTier, MemberType, StoreOwnerApplication
-│   │   ├── Product.kt                   # ProductCategory, Product, Store, CartItem, EMoneyCard
+│   │   ├── Product.kt                   # ProductCategory, Product, Store, CartItem
 │   │   └── Order.kt                     # Order, OrderItem, FulfillmentType, PaymentMethod, TokopayConfig
 │   └── repository/
-│       └── AmbamartRepository.kt        # StateFlow repository terpusat dengan data seed & E-Money
+│       └── AmbamartRepository.kt        # StateFlow repository terpusat dengan data seed & countdown
 └── ui/
     ├── AmbamartApp.kt                   # Root navigation & state manager
     ├── theme/
     │   ├── Color.kt                     # Alfamart Red (#ED1C24), Yellow, Blue & Neutral palette
     │   └── Theme.kt                     # Ambamart Material3 Theme
     ├── components/
-    │   ├── AmbamartTopBar.kt            # Header merah, logo, pencarian, pemilih toko & role switcher
+    │   ├── AmbamartTopBar.kt            # Header merah, logo, pencarian + Voice Search (Mic), pemilih toko
     │   ├── AmbamartBottomBar.kt         # Navigasi tab responsif role
     │   ├── MemberCardView.kt            # Kartu digital member Alfagift dengan barcode & poin
     │   ├── ProductCard.kt               # Kartu produk dengan badge diskon tier
     │   ├── QrCodeImage.kt               # Generator QR Code berbasis ZXing
     │   ├── StorePickerDialog.kt         # Dialog gerai dengan toggle List vs Peta In-App
-    │   ├── InAppStoreMapView.kt         # Peta interaktif vektor in-app gerai toko & GPS user
-    │   ├── EMoneyTopUpDialog.kt         # Dialog top-up e-money via sensor NFC & Fake Money
-    │   └── NfcTapPaymentDialog.kt       # Dialog pembayaran tap NFC kasir fisik
+    │   └── InAppStoreMapView.kt         # Peta interaktif vektor in-app gerai toko & GPS user
     └── screens/
         ├── HomeScreen.kt                # Beranda, banner promo, filter kategori & grid produk
-        ├── CartScreen.kt                # Keranjang belanja, kalkulasi diskon, fulfillment & pembayaran NFC
+        ├── CartScreen.kt                # Keranjang, kalkulasi diskon, fulfillment & pemicu getar sukses
         ├── OrderDetailScreen.kt         # Tampilan QR ambil toko & timer 3 menit anter rumah
         ├── OrderHistoryScreen.kt        # Riwayat seluruh pesanan
         ├── PromoScreen.kt               # Rincian keuntungan tingkatan member & voucher
         ├── StoreOwnerRegisterScreen.kt  # Form pendaftaran owner toko dengan foto KTP kamera
         ├── OwnerDashboardScreen.kt      # Dashboard pendapatan & kelola produk (CRUD)
         ├── AdminDashboardScreen.kt      # Panel verifikasi (ACC) owner toko & setting API Tokopay
-        ├── ProfileScreen.kt             # Profil akun, ganti foto kamera, widget e-money & fake money
+        ├── ProfileScreen.kt             # Profil akun, ganti foto kamera, simulator tier & fake money
         └── AuthDialog.kt                # Dialog login (password & biometrik) & registrasi member
 ```
 
@@ -105,5 +108,5 @@ app/src/main/java/com/example/ambamart/
 
 ## 🚀 Cara Menjalankan di Android Studio
 1. Buka folder project di **Android Studio**.
-2. Biarkan Gradle melakukan sync dependensi (Material Icons Extended, ZXing Core, Play Services Location, & AndroidX Biometric).
+2. Biarkan Gradle melakukan sync dependensi.
 3. Jalankan aplikasi pada Emulator Android atau perangkat fisik Android (Run `app`).
