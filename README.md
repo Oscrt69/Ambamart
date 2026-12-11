@@ -21,24 +21,64 @@ Aplikasi mobile Android berbasis **Android Studio**, **Kotlin**, dan **Jetpack C
 ## 🛰️ Penjelasan 5 Sensor Perangkat Keras yang Digunakan (Implementasi Nyata)
 
 1. **📸 Sensor Kamera (Image Capture)**
-   * **Implementasi**: Menggunakan Intent `MediaStore.ACTION_IMAGE_CAPTURE` (`ActivityResultContracts.TakePicturePreview()`).
-   * **Fungsi**: Memotret foto profil akun dan foto produk pada manajemen CRUD produk oleh *Owner*. Owner juga memakai kamera untuk memindai QR pengambilan pesanan (**Google Code Scanner**, `play-services-code-scanner`, tanpa izin kamera tambahan).
+   * **Fungsi / Metode dipanggil**: Memotret foto menggunakan Intent kamera sistem melalui kontrak `ActivityResultContracts.TakePicturePreview()`.
+   * **Potongan Kode**:
+     ```kotlin
+     val cameraLauncher = rememberLauncherForActivityResult(
+         contract = ActivityResultContracts.TakePicturePreview()
+     ) { bitmap: Bitmap? ->
+         if (bitmap != null) { ktpBitmap = bitmap }
+     }
+     cameraLauncher.launch(null)
+     ```
+   * **Sumber Kode**: [AuthDialog.kt](file:///D:/Ambamart/app/src/main/java/com/example/ambamart/ui/screens/AuthDialog.kt), [OwnerDashboardScreen.kt](file:///D:/Ambamart/app/src/main/java/com/example/ambamart/ui/screens/OwnerDashboardScreen.kt), dan [ProfileScreen.kt](file:///D:/Ambamart/app/src/main/java/com/example/ambamart/ui/screens/ProfileScreen.kt).
 
 2. **📍 Sensor GPS & Lokasi (Fused Location + OSMdroid)**
-   * **Implementasi**: `FusedLocationProviderClient` + `osmdroid-android` (Esri Street Maps).
-   * **Fungsi**: Melacak posisi GPS riil, menghitung jarak gerai via rumus *Haversine*, dan menampilkan peta jalan raya interaktif langsung di dalam aplikasi.
+   * **Fungsi / Metode dipanggil**: Memanggil `fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)` untuk mendeteksi koordinat GPS riil perangkat serta menghitung jarak gerai menggunakan rumus Haversine.
+   * **Potongan Kode**:
+     ```kotlin
+     val fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
+     fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+         .addOnSuccessListener { location: Location? ->
+             if (location != null) { onSuccess(location.latitude, location.longitude) }
+         }
+     ```
+   * **Sumber Kode**: [LocationHelper.kt](file:///D:/Ambamart/app/src/main/java/com/example/ambamart/utils/LocationHelper.kt).
 
 3. **🔐 Sensor Biometrik (`BiometricPrompt`)**
-   * **Implementasi**: Pustaka `androidx.biometric:biometric`.
-   * **Fungsi**: Memberikan keamanan login cepat (*fingerprint / face unlock*) dan konfirmasi keamanan saat melakukan *checkout* pembayaran.
+   * **Fungsi / Metode dipanggil**: Memanggil `BiometricPrompt.authenticate(promptInfo)` untuk autentikasi sidik jari/wajah.
+   * **Potongan Kode**:
+     ```kotlin
+     val biometricPrompt = BiometricPrompt(activity, executor, object : BiometricPrompt.AuthenticationCallback() {
+         override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+             onSuccess()
+         }
+     })
+     biometricPrompt.authenticate(promptInfo)
+     ```
+   * **Sumber Kode**: [BiometricHelper.kt](file:///D:/Ambamart/app/src/main/java/com/example/ambamart/utils/BiometricHelper.kt).
 
 4. **🎙️ Sensor Mikrofon / Suara (*Voice Search*)**
-   * **Implementasi**: `RecognizerIntent.ACTION_RECOGNIZE_SPEECH` (*Speech-to-Text*).
-   * **Fungsi**: Pencarian produk berbasis suara pada bilah pencarian (*TopBar*). Pengguna dapat mengucapkan nama barang (misal: *"Susu kental manis"*), dan sistem otomatis mengisi kata kunci pencarian.
+   * **Fungsi / Metode dipanggil**: Memanggil *Speech-to-Text* intent `RecognizerIntent.ACTION_RECOGNIZE_SPEECH` untuk pencarian suara.
+   * **Potongan Kode**:
+     ```kotlin
+     val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+         putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
+         putExtra(RecognizerIntent.EXTRA_PROMPT, "Katakan nama produk yang ingin dicari...")
+     }
+     speechRecognizerLauncher.launch(intent)
+     ```
+   * **Sumber Kode**: [AmbamartTopBar.kt](file:///D:/Ambamart/app/src/main/java/com/example/ambamart/ui/components/AmbamartTopBar.kt).
 
 5. **📳 Sensor Getar / Haptic Feedback (`Vibrator` & `VibrationEffect`)**
-   * **Implementasi**: Android `Vibrator` / `VibrationEffect` melalui [VibrationHelper.kt](file:///C:/Users/USER/AndroidStudioProjects/Ambamart/app/src/main/java/com/example/ambamart/utils/VibrationHelper.kt).
-   * **Fungsi**: Memberikan umpan balik haptik berupa getaran sukses (*success vibration pattern*) secara otomatis sesaat setelah pesanan atau pembayaran berhasil diselesaikan.
+   * **Fungsi / Metode dipanggil**: Memanggil `Vibrator.vibrate(VibrationEffect.createWaveform(...))` untuk memberikan umpan balik getar sukses (*success haptic feedback*).
+   * **Potongan Kode**:
+     ```kotlin
+     val effect = VibrationEffect.createWaveform(longArrayOf(0, 100, 50, 200), -1)
+     vibrator.vibrate(effect)
+     ```
+   * **Sumber Kode**: [VibrationHelper.kt](file:///D:/Ambamart/app/src/main/java/com/example/ambamart/utils/VibrationHelper.kt).
 
 ---
 
